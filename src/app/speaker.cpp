@@ -27,9 +27,14 @@ bool Speaker::finish(Spoken how) {
   return true;
 }
 
-bool Speaker::say(Clip clip, uint64_t now) {
-  if (busy()) return false;
-  clip_ = clip;
+bool Speaker::say(Cue cue, uint64_t now) {
+  const VoiceCue lines = voice(cue);
+  if (busy() || !lines.count) return false;
+  // The first of a run is any of them, or each drive would begin the same.
+  if (!turn_[cue]) turn_[cue] = 1 + static_cast<size_t>(now / 7 % lines.count);
+  cue_ = cue;
+  line_ = lines.lines[turn_[cue] - 1];
+  turn_[cue] = turn_[cue] % lines.count + 1;
   sent_ = 0;
   started_ = now;
   state_ = kSending;
@@ -38,17 +43,16 @@ bool Speaker::say(Clip clip, uint64_t now) {
 
 bool Speaker::pump(uint64_t now) {
   if (state_ == kIdle) return false;
-  const VoiceClip& voice = kVoice[clip_];
   if (state_ == kSending) {
     if (!sent_ && !prompts_.is_open() && (!prompts_.open() || !prompts_.begin(kVoiceRate, 1)))
       return finish(kNoMixer);
     uint64_t due = (now - started_ + kAheadMs) * kVoiceRate / 1000;
-    if (due > voice.count) due = voice.count;
+    if (due > line_.count) due = line_.count;
     const size_t part = static_cast<size_t>(due) - sent_;
-    if (due > sent_ && !prompts_.write(voice.samples + sent_, part * sizeof(int16_t)))
+    if (due > sent_ && !prompts_.write(line_.samples + sent_, part * sizeof(int16_t)))
       return finish(kDropped);
     if (due > sent_) sent_ += part;
-    if (sent_ < voice.count) return false;
+    if (sent_ < line_.count) return false;
     if (!prompts_.end()) return finish(kDropped);
     state_ = kWaiting;
     waiting_since_ = now;

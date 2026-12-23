@@ -208,7 +208,7 @@ class LaunchTest(unittest.TestCase):
         self.mixer()
         app = self.screen()
         self.push()
-        app.wait(r'Screen said "Radio check": Mixed with music', 15)
+        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.assertGreater(self.loudest(), 8000)
         self.move(BACK)
         app.wait(r"BACK held: closing", 3)
@@ -218,7 +218,7 @@ class LaunchTest(unittest.TestCase):
     def test_no_mixer_is_said_so(self):
         app = self.screen()
         self.push()
-        app.wait(r'Screen said "Radio check": No sound path', 5)
+        app.wait(r'Screen, No sound path: "Co-driver here', 5)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
@@ -235,7 +235,7 @@ class LaunchTest(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertEqual(self.loudest(), 0)
-        service.wait(r'Background said "Talking": Mixed with music', 45)
+        service.wait(r'Mixed with music: "Still here', 45)
         self.assertGreater(self.loudest(), 8000)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 
@@ -246,16 +246,46 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         time.sleep(12)  # cold for 10 s
         self.temperatures(90, 84)
-        service.wait(r'Background said "Oil\'s warm": Mixed with music', 15)
+        service.wait(r'Mixed with music: "Oil\'s (warm|up)', 15)
         self.assertGreater(self.loudest(), 8000)
         self.temperatures(95, 95)
         time.sleep(3)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         journal = self.journal()
-        self.assertEqual(journal.count("Oil's warm"), 1, journal)
+        self.assertEqual(journal.count('music: "Oil'), 1, journal)
         for line in ("Background started", "Oil 68 \u00b0F (car says 20.0)", "Fuel 3.2 gal (car says 12.0)",
                      "Oil 183 \u00b0F (car says 84.0)"):
             self.assertIn(line, journal)
+
+    def test_the_background_talks_about_the_driving(self):
+        self.mixer()
+        self.value("driving.gear", '{"gear":5}')
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.service()
+        time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        service.wait(r'Mixed with music: "(Belts on|Three, two)', 8)
+        self.assertGreater(self.loudest(), 8000)
+        time.sleep(24)
+        self.value("driving.acceleration", '{"acceleration":{"lateral":-4.51,"longitudinal":0.20}}')
+        time.sleep(1.5)
+        self.value("driving.acceleration", '{"acceleration":{"lateral":-0.40,"longitudinal":0.20}}')
+        service.wait(r'Mixed with music: "(Tidy|Lovely line|Nice)', 8)
+        self.value("driving.speedActual", '{"speedActual":0}')
+        self.value("driving.gear", '{"gear":3}')
+        self.until(lambda: "Drive: side -4.51 to 0.00" in self.journal(), 3)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_talk_off_is_quiet(self):
+        self.mixer()
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data",
+                               "NBT_SETTING_TALK": "off"}, r"ready, service")
+        time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        time.sleep(3)
+        self.assertNotIn("music", self.journal())
+        self.assertEqual(service.stop(), 0)
 
     def test_an_old_request_is_not_said(self):
         self.mixer()
@@ -263,7 +293,7 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         self.until(lambda: (self.data / "answer").exists(), 3)
         time.sleep(1.5)
-        self.assertNotIn("said", self.journal())
+        self.assertNotIn("Still", self.journal())
         self.assertEqual(service.stop(), 0)
 
 
@@ -287,7 +317,8 @@ class PackageTest(unittest.TestCase):
                                     "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout.splitlines()
             for line in ("app=crewchief", "bridge=1.10", "bridge-uses=show,controller",
                          "bridge-optional=status,live-settings,touch,car-data,service",
-                         "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel"):
+                         "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
+                         "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel"):
                 self.assertIn(line, lines)
 
 

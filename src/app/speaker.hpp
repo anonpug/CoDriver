@@ -25,13 +25,16 @@ const char* spoken_text(Spoken how);
 
 class Speaker {
  public:
-  Speaker() : clip_(kRadioCheck), sent_(0), started_(0), waiting_since_(0), state_(kIdle), last_(kNotYet) {}
-  /* False while another line is being said. */
-  bool say(Clip clip, uint64_t now);
+  Speaker() : cue_(kRadioCheck), line_(), sent_(0), started_(0), waiting_since_(0), state_(kIdle), last_(kNotYet) {
+    for (int i = 0; i < kCueCount; ++i) turn_[i] = 0;
+  }
+  /* The next of the cue's lines. False while another is being said. */
+  bool say(Cue cue, uint64_t now);
   /* True when a line has just ended: last() says how. */
   bool pump(uint64_t now);
   bool busy() const { return state_ != kIdle; }
-  Clip clip() const { return clip_; }
+  Cue cue() const { return cue_; }
+  const char* words() const { return line_.words; }
   Spoken last() const { return last_; }
 
  private:
@@ -39,7 +42,9 @@ class Speaker {
   bool finish(Spoken how);
 
   nbt::app::MixPrompts prompts_;
-  Clip clip_;
+  Cue cue_;
+  VoiceLine line_;
+  size_t turn_[kCueCount];
   size_t sent_;
   uint64_t started_, waiting_since_;
   State state_;

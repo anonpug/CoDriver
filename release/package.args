@@ -2,7 +2,7 @@
 # Unsigned description for NBT Manager's tools/package.py (one argument per
 # line); `make package` adds the version, sequence, key, output, payload and
 # the notices. The payload is a program of its own, without nbt-runner. Its
-# background service speaks while iDrive shows something else. It reads three
+# background service speaks while iDrive shows something else. It reads eight
 # values of the car and sends the car nothing. Speaking needs no capability.
 --app
 crewchief
@@ -15,7 +15,9 @@ show,controller
 --bridge-optional
 status,live-settings,touch,car-data,service
 --bridge-cds
-engine.temperature,sensors.temperatureExterior,sensors.fuel
+engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel
+--setting
+talk|Talk about my driving|normal|normal,often,rarely,off
 --setting
 debug_log|Debug log|off|off,on
 --property
@@ -23,13 +25,13 @@ Project|anonpug CrewChief
 --property
 Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 --text
-A car test: does Crew Chief's voice reach the speakers, and which temperatures does the car give?
+A rally co-driver with opinions about your launches, braking, corners and cold oil.
 --text=
 --text
-It also checks that the voice keeps working while maps or music are on the screen.
+It is meant to keep talking while maps or music are on the screen. This version finds out whether your car lets it.
 --text=
 --text
-Nothing here has been checked in a car yet. Test while parked.
+Nothing here has been checked in a car yet. It knows nothing about the road ahead: never drive by what it says.
 --icon
 release/icon.png
 --name

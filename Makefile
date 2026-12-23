@@ -30,10 +30,9 @@ NBT_SDK_BUILD_DIR := $(abspath $(BUILD_DIR))/sdk
 include $(NBT_SDK_DIR)/nbt-sdk.mk
 stamp = $(OBJ_DIR)/$(1).stamp
 
-CORE_SRC := src/core/readings.cpp src/core/link.cpp
+CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp
 VOICE_SRC := $(BUILD_DIR)/gen/voice.cpp
-# In the order of src/app/voice.hpp's enum Clip.
-VOICE := $(addprefix assets/voice/,radio_check.wav background.wav oil_warm.wav)
+VOICE := assets/voice/lines.txt $(wildcard assets/voice/*.wav)
 APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/service.cpp src/app/screen.cpp src/main.cpp $(VOICE_SRC)
 
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
@@ -53,7 +52,7 @@ all: host
 
 $(VOICE_SRC): tools/embed_voice.py $(VOICE)
 	@mkdir -p $(dir $@)
-	$(PYTHON) $< $@ $(VOICE)
+	$(PYTHON) $< $@ assets/voice/lines.txt
 
 # --- Linux ---
 $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)

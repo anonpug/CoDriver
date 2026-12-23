@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
   nbt::ui::Page journal;
   crew::fill_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"
                      "1798000610 Oil 183 \xC2\xB0" "F (car says 84.0)\n"
-                     "1798000611 Background said \"Oil's warm\": Navigation voice\n", lines, journal);
+                     "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", lines, journal);
   if (lines.count() != 4) return 1;
   if (!renderer.render(journal, frame, &changed) || !save(argv[1], "journal", frame)) return 1;
   return 0;

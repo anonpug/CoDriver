@@ -9,12 +9,14 @@
 namespace crew {
 
 namespace {
-const char* line_state(const Shown& s, Clip clip) {
-  if (s.clip != clip) return "";
+/* The radio check has a row of its own; the other lines share one. */
+bool is_row(const Shown& s, bool check) { return (s.cue == kRadioCheck) == check; }
+const char* line_state(const Shown& s, bool check) {
+  if (!is_row(s, check)) return "";
   return s.talking ? "Talking" : s.spoken == kNotYet ? "" : spoken_text(s.spoken);
 }
-uint8_t line_flags(const Shown& s, Clip clip) {
-  if (s.clip != clip || s.talking || s.spoken == kNotYet) return 0;
+uint8_t line_flags(const Shown& s, bool check) {
+  if (!is_row(s, check) || s.talking || s.spoken == kNotYet) return 0;
   return s.spoken == kAsNavigation ? nbt::ui::kItemOk : nbt::ui::kItemWarn;
 }
 }  // namespace
@@ -23,8 +25,8 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
   using namespace nbt::ui;
   char value[64];
   rows.clear();
-  rows.add("Talk now", kItemAction, line_state(s, kRadioCheck), line_flags(s, kRadioCheck));
-  rows.add("Say \"Oil's warm\"", kItemAction, line_state(s, kOilWarm), line_flags(s, kOilWarm));
+  rows.add("Talk now", kItemAction, line_state(s, true), line_flags(s, true));
+  rows.add("Hear its lines", kItemAction, line_state(s, false), line_flags(s, false));
   value[0] = 0;
   if (s.seconds_left >= 0) snprintf(value, sizeof(value), "In %d s: open maps or music", s.seconds_left);
   rows.add("Talk in 30 seconds", kItemAction, value);
@@ -51,7 +53,7 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
   page.title = "Crew Chief: car test";
   page.items = &rows;
   page.detail_x = 210;
-  page.hint = "Test only while parked. Hold BACK to close.";
+  page.hint = "Use this page while parked. Hold BACK to close.";
   page.depth = 0;
 }
 
@@ -68,7 +70,7 @@ void fill_journal(const char* text, nbt::ui::ItemList<kJournalRows>& rows, nbt::
     if (words == begin || *words != ' ' || words >= stop) continue;  // not a line of ours
     const time_t at = static_cast<time_t>(seconds);
     struct tm local;
-    char when[32] = "--:--", line[128];
+    char when[32] = "--:--", line[nbt::ui::kTextMax + 1];
     if (localtime_r(&at, &local))
       snprintf(when, sizeof(when), "%02d:%02d:%02d", local.tm_hour, local.tm_min, local.tm_sec);
     snprintf(line, sizeof(line), "%.*s", static_cast<int>(stop - words - 1), words + 1);

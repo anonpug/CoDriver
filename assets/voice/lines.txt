@@ -1,0 +1,26 @@
+# What the co-driver says: <cue>_<number>|<words>. A cue's lines take turns.
+# After a change: tools/make_voice.sh. The cues are src/app/voice.hpp's.
+radio_check_1|Co-driver here. Radio check. If you can hear me, we're in business.
+background_1|Still here. Did you really think the maps would shut me up?
+oil_warm_1|Oil's warm. Right then. The car's ready. Are you?
+oil_warm_2|Oil's up to temperature. You can stop driving like my gran.
+oil_cold_1|Easy! The oil's still cold.
+oil_cold_2|Cold oil and big revs. What did this engine ever do to you?
+start_1|Belts on? Notes open? Off we go.
+start_2|Three, two, one. And we're rolling.
+launch_1|Ha! Good launch. I think my lunch is still back there.
+launch_2|Blimey! Warn me next time.
+launch_3|Well, that woke me up.
+brake_1|Whoa! Big stop. I've just swallowed my pace notes.
+brake_2|Well, the brakes work. Good to know.
+brake_3|Caution! Eyes up. Look further ahead.
+corner_1|Tidy corner. I'm writing that one down.
+corner_2|Lovely line. I barely spilled my tea.
+corner_3|Nice and neat. On to the next one.
+big_corner_1|Steady! My helmet's stuck to the window.
+big_corner_2|That was a lot of corner. Breathe.
+big_corner_3|Careful! I'd quite like to finish this stage.
+smooth_1|Smooth as butter. Are you feeling all right?
+smooth_2|Lovely and smooth. I might have a wee nap.
+finish_1|Stage complete. Nobody cried. Good work.
+finish_2|And stop. Crew's alive, car's in one piece. I'll take it.

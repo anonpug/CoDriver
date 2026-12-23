@@ -70,7 +70,7 @@ class Screen {
  public:
   Screen(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, Car& car, const Link& link)
       : lifecycle_(lifecycle), window_(window), car_(car), link_(link), background_(link),
-        in_journal_(false), journal_at_(0) {}
+        in_journal_(false), next_cue_(kOilWarm), journal_at_(0) {}
   void fill(uint64_t now) {
     if (in_journal_) {
       if (!journal_at_ || now - journal_at_ >= 1000) {
@@ -81,7 +81,7 @@ class Screen {
       if (journal_page_.focus >= journal_page_.slots()) journal_page_.focus = 0;
       return;
     }
-    Shown s = {&car_, speaker_.busy(), speaker_.clip(), speaker_.last(), -1, false, false, 0};
+    Shown s = {&car_, speaker_.busy(), speaker_.cue(), speaker_.last(), -1, false, false, 0};
     background_.show(now, &s);
     fill_main(s, rows_, main_page_);
   }
@@ -99,6 +99,7 @@ class Screen {
   Background background_;
   Speaker speaker_;
   bool in_journal_;
+  int next_cue_;
   uint64_t journal_at_;
   char journal_[4096];
   nbt::ui::ItemList<kRowCount> rows_;
@@ -109,8 +110,9 @@ class Screen {
 void Screen::choose(size_t row, uint64_t now) {
   if (row == kRowTalk) {
     (void)speaker_.say(kRadioCheck, now);
-  } else if (row == kRowOilLine) {
-    (void)speaker_.say(kOilWarm, now);
+  } else if (row == kRowChat) {
+    // Round the cues, so that every line is heard in the end.
+    if (speaker_.say(static_cast<Cue>(next_cue_), now) && ++next_cue_ == kCueCount) next_cue_ = kOilWarm;
   } else if (row == kRowLater) {
     link_.note("Asked the background to talk in 30 s");
     background_.ask(now, now + kLaterMs);
@@ -140,9 +142,8 @@ void Screen::run() {
       fill(now);
     }
     if (speaker_.pump(now)) {
-      char line[96];
-      snprintf(line, sizeof(line), "Screen said \"%s\": %s",
-               speaker_.clip() == kOilWarm ? "Oil's warm" : "Radio check", spoken_text(speaker_.last()));
+      char line[192];
+      snprintf(line, sizeof(line), "Screen, %s: \"%s\"", spoken_text(speaker_.last()), speaker_.words());
       link_.note(line);
       log_info("%s", line);
     }

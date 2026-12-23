@@ -18,4 +18,4 @@ make package APP_KEY=/path/to/your.key APP_SEQ=1   # needs NBT Manager's reposit
 
 Raise `APP_SEQ` with every package you install, and keep the key out of the repository. The tests play into the SDK's own mixer, so they show that the sound is sent, not that a car plays it.
 
-The lines are recordings in `assets/voice`, made by `tools/make_voice.sh`. A better voice only replaces those files (16 kHz, mono, 16-bit).
+What he says is in `assets/voice/lines.txt`; `tools/make_voice.sh` makes the recordings. When he says it is in `src/core/codriver.cpp`: launches and braking from the speed, corners from the side acceleration. A better voice only replaces those files (16 kHz, mono, 16-bit).

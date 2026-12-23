@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* The values the test looks at, from iDrive's car data. NBT Manager lists them
- * without units; degrees Celsius and litres are what other projects take them
- * for. The test shows the car's own number too, so it can be compared. */
+ * without units; degrees Celsius, litres, km/h and m/s2 are what other projects
+ * take them for. The test shows the car's own number too, so it can be compared. */
 #ifndef CREW_CORE_READINGS_HPP
 #define CREW_CORE_READINGS_HPP
 
@@ -9,7 +9,7 @@
 
 namespace crew {
 
-enum ReadingId { kOil, kEngine, kOutside, kFuel, kReadingCount };
+enum ReadingId { kOil, kEngine, kOutside, kFuel, kSpeed, kRevs, kGear, kSide, kWheel, kReadingCount };
 struct ReadingInfo {
   const char* name;      // on the screen
   const char* property;  // iDrive's
@@ -30,7 +30,7 @@ Reading take_reading(ReadingId id, const char* json);
 /* "184 F", "3.1 gal"; "Waiting" or "Not usable" without a number. */
 void reading_text(ReadingId id, const Reading& reading, char* out, size_t size);
 
-/* The one callout of the test: the oil was cold for a while in this run, and
+/* The oil was cold for a while in this run, and
  * has now reached 82 C (180 F). Said once, and again only after it was cold. */
 class OilWarm {
  public:

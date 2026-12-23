@@ -13,7 +13,7 @@ namespace crew {
 
 enum Row {
   kRowTalk,
-  kRowOilLine,
+  kRowChat,
   kRowLater,
   kRowReadings,
   kRowBackground = kRowReadings + kReadingCount,
@@ -24,7 +24,7 @@ enum Row {
 struct Shown {
   const Car* car;
   bool talking;
-  Clip clip;                   // the last line said here
+  Cue cue;                     // the last line said here
   Spoken spoken;               // and how it went
   int seconds_left;            // until the background talks; -1: not asked
   bool asked_service, service; // the background: asked, and there

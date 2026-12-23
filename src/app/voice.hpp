@@ -6,16 +6,21 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/cue.hpp"
+
 namespace crew {
 
 enum { kVoiceRate = 16000 };  // mono
-/* In the order of VOICE in the Makefile. */
-enum Clip { kRadioCheck, kBackground, kOilWarm, kClipCount };
-struct VoiceClip {
+struct VoiceLine {
+  const char* words;
   const int16_t* samples;
   size_t count;
 };
-extern const VoiceClip kVoice[kClipCount];
+struct VoiceCue {
+  const VoiceLine* lines;
+  size_t count;
+};
+VoiceCue voice(Cue cue);
 
 }  // namespace crew
 
