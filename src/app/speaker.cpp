@@ -28,14 +28,32 @@ bool Speaker::finish(Spoken how) {
   prompts_.close();
   state_ = kIdle;
   last_ = how;
+  const Pair silence = {0, 0, 0};
+  (void)link_.put(mine_, silence);
   return true;
+}
+
+bool Speaker::other_busy(uint64_t now) const {
+  Pair said;
+  if (!link_.get(other_, &said) || !said.id || said.id > now || said.value >= kCueCount) return false;
+  const VoiceCue lines = voice(static_cast<Cue>(said.value));
+  // One that was stopped in mid-sentence never writes that it is done.
+  return said.extra < lines.count && now - said.id < lines.lines[said.extra].count * 1000ull / kVoiceRate + kAnswerMs;
 }
 
 bool Speaker::say(Cue cue, uint64_t now) {
   const VoiceCue lines = voice(cue);
-  if (busy() || !lines.count) return false;
+  if (busy() || !lines.count || other_busy(now)) return false;
   // The first of a run is any of them, or each drive would begin the same.
   if (!turn_[cue]) turn_[cue] = 1 + static_cast<size_t>(now / 7 % lines.count);
+  // Told first and looked again after: of two that start at once, none goes on.
+  const Pair words = {now, static_cast<uint64_t>(cue), static_cast<unsigned>(turn_[cue] - 1)};
+  (void)link_.put(mine_, words);
+  if (other_busy(now)) {
+    const Pair silence = {0, 0, 0};
+    (void)link_.put(mine_, silence);
+    return false;
+  }
   cue_ = cue;
   index_ = turn_[cue] - 1;
   line_ = lines.lines[index_];

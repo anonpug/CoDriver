@@ -26,6 +26,7 @@ using nbt::app::log_info;
 using nbt::app::monotonic_ms;
 
 const uint64_t kLaterMs = 30000;
+const uint64_t kPatienceMs = 20000;  // longer than any line and its answer
 const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
 const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
@@ -85,9 +86,9 @@ class Screen {
  public:
   Screen(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, Car& car, const Link& link)
       : lifecycle_(lifecycle), window_(window), car_(car), link_(link), background_(link),
+        speaker_(link, "words-screen", "words"), waiting_(kCueCount), waiting_since_(0),
         view_(kMain), next_cue_(kStart), journal_at_(0), drive_at_(0), has_drive_(false) {}
   void fill(uint64_t now) {
-    if (view_ != kMain && moving(now)) view_ = kMain;  // reading is for parked cars
     if (view_ == kDrive) return fill_drive(drive_, drive_rows_, drive_page_);
     if (view_ == kJournal) {
       if (!journal_at_ || now - journal_at_ >= 1000) {
@@ -108,7 +109,7 @@ class Screen {
     s.talking = speaker_.busy();
     s.cue = speaker_.cue();
     s.spoken = speaker_.last();
-    s.moving = moving(now);
+    s.waiting = waiting_;
     s.awake = car_.awake(now);
     s.words = speaker_.busy() ? speaker_.words() : background_.words();
     s.drive = has_drive_ ? &drive_ : NULL;
@@ -121,9 +122,13 @@ class Screen {
  private:
   enum View { kMain, kDrive, kJournal };
   nbt::ui::Page& page() { return view_ == kJournal ? journal_page_ : view_ == kDrive ? drive_page_ : main_page_; }
-  /* Without a speed from the car nobody knows: then the hint has to do. */
-  bool moving(uint64_t now) const { return car_.awake(now) && car_.reading(kSpeed).known && car_.reading(kSpeed).raw > 5; }
   void choose(size_t row, uint64_t now);
+  void ask(Cue cue, uint64_t now) {
+    if (speaker_.busy()) return;
+    waiting_ = cue;
+    waiting_since_ = now;
+  }
+  void say_waiting(uint64_t now);
 
   nbt::app::Lifecycle& lifecycle_;
   nbt::ui::Window& window_;
@@ -131,6 +136,8 @@ class Screen {
   const Link& link_;
   Background background_;
   Speaker speaker_;
+  Cue waiting_;  // to be said as soon as the background is done; kCueCount: none
+  uint64_t waiting_since_;
   View view_;
   int next_cue_;
   uint64_t journal_at_, drive_at_;
@@ -146,17 +153,14 @@ class Screen {
 void Screen::choose(size_t row, uint64_t now) {
   if (row == kRowQuiet) {
     if (background_.there()) background_.ask(now, background_.quiet() ? kWishNoQuiet : kWishQuiet, 0);
-  } else if (moving(now)) {
-    return;
   } else if (row == kRowDrive) {
     if (!has_drive_) return;
     view_ = kDrive;
     drive_page_.focus = 0;
   } else if (row == kRowTalk) {
-    (void)speaker_.say(kRadioCheck, now);
+    ask(kRadioCheck, now);
   } else if (row == kRowChat) {
-    // Round the cues, so that every line is heard in the end.
-    if (speaker_.say(static_cast<Cue>(next_cue_), now) && ++next_cue_ == kCueCount) next_cue_ = kStart;
+    ask(static_cast<Cue>(next_cue_), now);
   } else if (row == kRowLater) {
     link_.note("Asked the background to talk in 30 s");
     background_.ask(now, kWishTalk, now + kLaterMs);
@@ -164,6 +168,17 @@ void Screen::choose(size_t row, uint64_t now) {
     view_ = kJournal;
     journal_at_ = 0;
     journal_page_.focus = 0;
+  }
+}
+
+void Screen::say_waiting(uint64_t now) {
+  if (waiting_ == kCueCount) return;
+  if (speaker_.say(waiting_, now)) {
+    // Round the cues, so that every line is heard in the end.
+    if (waiting_ != kRadioCheck && ++next_cue_ == kCueCount) next_cue_ = kStart;
+    waiting_ = kCueCount;
+  } else if (now - waiting_since_ >= kPatienceMs) {
+    waiting_ = kCueCount;  // the screen was paused meanwhile: nobody waits for it now
   }
 }
 
@@ -185,6 +200,7 @@ void Screen::run() {
       }
       fill(now);
     }
+    say_waiting(now);
     if (speaker_.pump(now)) {
       char line[192];
       snprintf(line, sizeof(line), "Screen, %s: \"%s\"", spoken_text(speaker_.last()), speaker_.words());
@@ -197,7 +213,7 @@ void Screen::run() {
     (void)lifecycle_.consume_show_requested();
     fill(now);
     draw(now);
-    window_.wait(speaker_.busy() ? 50 : 250);
+    window_.wait(speaker_.busy() || waiting_ != kCueCount ? 50 : 250);
   }
 }
 

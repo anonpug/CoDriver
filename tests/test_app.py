@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -303,7 +304,7 @@ class LaunchTest(unittest.TestCase):
         self.assertIn("Drive: 0 min", self.journal())
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
-    def test_quiet_works_while_driving_and_nothing_else_does(self):
+    def test_everything_works_while_driving(self):
         self.mixer()
         self.value("driving.speedActual", '{"speedActual":0}')
         service, app = self.service(), self.screen()
@@ -315,12 +316,53 @@ class LaunchTest(unittest.TestCase):
         time.sleep(1.5)
         self.go(2)
         self.push()  # "Talk now"
-        time.sleep(2)
-        self.assertEqual(self.loudest(), 0)
-        self.assertNotIn("music", self.journal())
-        self.go(-2)
+        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
+        self.go(1)
+        self.push()  # "Hear its lines"
+        app.wait(f"Screen, Mixed with music: {words('start')}", 15)
+        self.go(1)
+        self.push()
+        self.until(lambda: "Asked the background" in self.journal(), 3)
+        self.go(-4)
         self.push()
         self.until(lambda: (self.data / "answer").read_text().endswith(" 0\n"), 3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_the_screen_and_the_background_take_turns(self):
+        """The mixer scrambles two prompts at once."""
+        self.mixer()
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service, app = self.service(), self.screen()
+        talks = lambda name: (self.data / name).exists() and not (self.data / name).read_text().startswith("0 ")
+        both, done = [], threading.Event()
+
+        def watch():
+            while not done.is_set():
+                # What is still said on a second look was said at the same time.
+                if talks("words") and talks("words-screen") and talks("words"):
+                    both.append(time.monotonic())
+                time.sleep(0.01)
+
+        watcher = threading.Thread(target=watch)
+        watcher.start()
+        self.addCleanup(lambda: (done.set(), watcher.join()))
+        self.go(2)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        self.until(lambda: talks("words"), 8)
+        self.push()  # "Talk now", in the middle of his sentence
+        app.wait(r'Screen, Mixed with music: "Co-driver here', 25)
+        journal = self.journal()
+        self.assertEqual(journal.count("music"), 2, journal)
+        # And the other way round: the background waits for the screen.
+        self.go(1)
+        self.push()
+        self.until(lambda: talks("words-screen"), 3)
+        self.temperatures(135, 100)
+        service.wait(f"Mixed with music: {words('engine_hot')}", 25)
+        app.wait(f"Screen, Mixed with music: {words('start')}", 5)
+        self.assertEqual(both, [])
         self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 

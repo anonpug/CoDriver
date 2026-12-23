@@ -42,13 +42,13 @@ int main(int argc, char** argv) {
   nbt::ui::ItemList<crew::kRowCount> rows;
   nbt::ui::Page page;
   const crew::DriveRecord drive = {23, 6, 2, 451, 5240};
-  crew::Shown s = {&car, false, crew::kRadioCheck, crew::kAsNavigation, 24, false, true, 3, false, false, true, "", &drive};
+  crew::Shown s = {&car, false, crew::kRadioCheck, crew::kAsNavigation, 24, false, true, 3, false, crew::kCueCount, true, "", &drive};
   crew::fill_main(s, rows, page);
   if (!renderer.render(page, frame, &changed) || !save(argv[1], "main", frame)) return 1;
   page.focus = crew::kRowJournal;
   if (!renderer.render(page, frame, &changed) || !save(argv[1], "readings", frame)) return 1;
   // The longest line he has, while driving with quiet on.
-  s.quiet = s.moving = true;
+  s.quiet = true;
   for (int c = 0; c < crew::kCueCount; ++c)
     for (size_t i = 0; i < crew::voice(static_cast<crew::Cue>(c)).count; ++i) {
       const char* words = crew::voice(static_cast<crew::Cue>(c)).lines[i].words;

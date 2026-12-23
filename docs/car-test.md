@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # The test in the car
 
-You need the signed `crewchief-0.0.5.nbt` on your phone and NBT Manager's phone app paired with the car. Stay parked for parts A to C: the test buttons do not work while the car moves. Start with a cold engine if you can.
+You need the signed `crewchief-0.0.6.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
 
 **Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. Open **Crew Chief** from **App Manager**.
 

@@ -3,6 +3,11 @@
 
 No version has been checked in a car yet.
 
+## 0.0.6
+
+- Nothing is locked while the car moves: every button and page works.
+- The app and its background service never talk at the same time. A button pressed while he talks waits until he is done.
+
 ## 0.0.5
 
 - New: warnings only, a warning for hot oil, Last drive, Quiet until I park, and his words on the screen.

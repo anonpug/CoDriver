@@ -33,7 +33,7 @@ struct Shown {
   bool asked_service, service; // the background: asked, and there
   unsigned service_minutes;
   bool quiet;                  // until Park
-  bool moving;                 // only kRowQuiet works
+  Cue waiting;                 // asked for here while the background talks; kCueCount: none
   bool awake;                  // the car's values change
   const char* words;           // being said, "" for none
   const DriveRecord* drive;    // NULL: none yet

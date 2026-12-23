@@ -11,12 +11,14 @@ namespace crew {
 namespace {
 /* The radio check has a row of its own; the other lines share one. */
 bool is_row(const Shown& s, bool check) { return (s.cue == kRadioCheck) == check; }
+bool waits(const Shown& s, bool check) { return s.waiting != kCueCount && (s.waiting == kRadioCheck) == check; }
 const char* line_state(const Shown& s, bool check) {
+  if (waits(s, check)) return "In a moment";
   if (!is_row(s, check)) return "";
   return s.talking ? "Talking" : s.spoken == kNotYet ? "" : spoken_text(s.spoken);
 }
 uint8_t line_flags(const Shown& s, bool check) {
-  if (!is_row(s, check) || s.talking || s.spoken == kNotYet) return 0;
+  if (waits(s, check) || !is_row(s, check) || s.talking || s.spoken == kNotYet) return 0;
   return s.spoken == kAsNavigation ? nbt::ui::kItemOk : nbt::ui::kItemWarn;
 }
 }  // namespace
@@ -57,9 +59,7 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
   page.title = "Crew Chief";
   page.items = &rows;
   page.detail_x = 210;
-  page.hint = s.words[0] ? s.words
-              : s.moving ? "While you drive, only Quiet works here."
-                         : "Use this page while parked. Hold BACK to close.";
+  page.hint = s.words[0] ? s.words : "He knows nothing of the road ahead. Hold BACK to close.";
   page.depth = 0;
 }
 

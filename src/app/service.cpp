@@ -79,12 +79,6 @@ void note_trip(Codriver& codriver, const Link& link) {
   if (!link.put_drive(d)) nbt::app::log_info("the drive could not be written");
 }
 
-/* For the screen: the line that begins now. */
-void note_words(const Speaker& speaker, uint64_t now, const Link& link) {
-  const Pair words = {now, static_cast<uint64_t>(speaker.cue()), static_cast<unsigned>(speaker.line())};
-  (void)link.put("words", words);
-}
-
 }  // namespace
 
 int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
@@ -97,7 +91,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   Codriver codriver;
   codriver.set_talk(talk_from(lifecycle.settings().get("talk", "normal")));
   OilWarm oil;
-  Speaker speaker;
+  Speaker speaker(link, "words", "words-screen");
   uint64_t speak_at = 0, wish_at = 0;
   Pair answer = {0, started, 0};
   bool oil_due = false;
@@ -116,29 +110,25 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
         if (wish.extra == kWishNoQuiet) codriver.set_quiet(false);
       }
     }
-    bool said = false;
     // Without news the values are old ones: as if nobody had looked.
     if (car.look(now) && car.awake(now)) {
       watch.note_values(now);
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
       codriver.set_hour(car.hour());
-      const Cue due = codriver.sample(car.readings(), now, speaker.busy());
-      if (due != kCueCount) said = speaker.say(due, now);
+      const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));
+      if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now);
       note_trip(codriver, link);
     }
     // "Oil's warm" can wait for its turn.
     if (oil_due && !codriver.wanted(kOilWarm)) oil_due = false;
     if (oil_due && codriver.has_room(now) && speaker.say(kOilWarm, now)) {
       oil_due = false;
-      said = true;
       codriver.spoke(now);
     }
     if (speak_at && now >= speak_at && speaker.say(kBackground, now)) {
       speak_at = 0;
-      said = true;
       codriver.spoke(now);
     }
-    if (said) note_words(speaker, now, link);
     if (answer.extra != static_cast<unsigned>(codriver.quiet())) reply = true;
     answer.extra = codriver.quiet();
     if (reply && !link.put("answer", answer)) nbt::app::log_info("the answer could not be written");

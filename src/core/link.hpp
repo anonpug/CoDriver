@@ -5,7 +5,9 @@
  * flash):
  *   request         the screen's last wish: "<id> <when> <Wish>"
  *   answer          the service's reply: "<id> <when it started> <1: quiet>"
- *   words           the line the service says: "<since when> <cue> <line>"
+ *   words           the line the service says: "<since when> <cue> <line>",
+ *                   or "0 0 0" when it is done
+ *   words-screen    the same of the screen
  *   drive           the last drive's numbers (DriveRecord)
  *   journal         what the service saw and said, a line each:
  *                   "<seconds since 1970> <text>"
