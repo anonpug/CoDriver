@@ -4,6 +4,7 @@
 #include <string.h>
 #include <string>
 
+#include "app/voice.hpp"
 #include "core/codriver.hpp"
 #include "core/link.hpp"
 #include "core/readings.hpp"
@@ -101,7 +102,7 @@ static void driving() {
   {  // calm: pulling away, stopping and bends as usual
     Drive d;
     d.rolling();
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 4; ++i) {
       d.set(kSide, i % 2 ? 2.5 : -2.5);
       d.run(4);
       d.set(kSide, 0);
@@ -206,6 +207,202 @@ static void driving() {
   }
 }
 
+/* What lasts, and the rarer moments. Each drive says its cue and nothing else. */
+static void more_driving() {
+  {  // traffic: five stops in a few minutes, once
+    Drive d;
+    d.rolling();
+    for (int i = 0; i < 9; ++i) {
+      d.to(0, 5);
+      d.run(8);
+      d.to(20, 5);
+      d.run(8);
+    }
+    CHECK(d.said[kTraffic] == 1 && d.total() == 2);
+  }
+  {  // a long red light, once; the next one again; never in Park or without a gear
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.run(70);
+    CHECK(d.total() == 1);
+    d.run(200);
+    CHECK(d.said[kWaiting] == 1 && d.total() == 2);
+    d.to(50, 10);
+    d.to(0, 10);
+    d.run(100);
+    CHECK(d.said[kWaiting] == 2);
+    d.to(50, 10);
+    d.to(0, 10);
+    d.r[kGear].known = false;
+    d.run(200);
+    d.set(kGear, 3);
+    d.run(200);
+    CHECK(d.said[kWaiting] == 2 && d.total() == 3);
+  }
+  {  // reverse, not when the lever only passes it
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 2);
+    d.run(0.4);
+    d.set(kGear, 5);
+    d.run(5);
+    CHECK(d.total() == 1);
+    d.set(kGear, 2);
+    d.run(10);
+    CHECK(d.said[kReverse] == 1 && d.total() == 2);
+  }
+  {  // backing out of a parking space is not the start yet
+    Drive d;
+    d.set(kGear, 2);
+    d.to(8, 3);
+    d.to(0, 3);
+    CHECK(d.said[kReverse] == 1 && d.total() == 1);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 1 && d.total() == 2);
+  }
+  {  // another drive mode: the first value is none, and passing one is none
+    Drive d;
+    d.set(kDriveMode, 3);
+    d.rolling();
+    d.set(kDriveMode, 4);
+    d.run(1);
+    d.set(kDriveMode, 3);
+    d.run(5);
+    CHECK(d.total() == 1);
+    d.set(kDriveMode, 5);
+    d.run(30);
+    CHECK(d.said[kMode] == 1 && d.total() == 2);
+  }
+  {  // high revs on warm oil
+    Drive d;
+    d.rolling();
+    d.set(kRevs, 6200);
+    d.run(2);
+    CHECK(d.said[kHighRevs] == 1 && d.said[kOilCold] == 0 && d.total() == 2);
+  }
+  {  // a push on the move; the same gain over ten seconds is none
+    Drive d;
+    d.rolling();
+    d.to(95, 10);
+    CHECK(d.total() == 1);
+    d.to(60, 15);
+    d.to(100, 4);
+    d.run(5);
+    CHECK(d.said[kPush] == 1 && d.total() == 2);
+  }
+  {  // corner after corner
+    Drive d;
+    d.codriver.set_talk(kTalkOften);
+    d.rolling();
+    for (int i = 0; i < 4; ++i) {
+      d.set(kSide, i % 2 ? 4.5 : -4.5);
+      d.run(2);
+      d.set(kSide, 0);
+      d.run(8);
+    }
+    CHECK(d.said[kTwisty] == 1 && d.said[kCorner] == 3);
+  }
+  {  // a long straight at one speed, instead of the smooth remark
+    Drive d;
+    d.rolling();
+    d.to(105, 15);
+    d.run(245);
+    CHECK(d.said[kCruise] == 1 && d.said[kSmooth] == 0);
+    d.run(240);
+    CHECK(d.said[kCruise] == 1);
+  }
+  {  // low on fuel: once, until filled up; not for a moment's slosh
+    Drive d;
+    d.set(kFuel, 20);
+    d.rolling();
+    d.run(20);
+    d.set(kFuel, 7);
+    d.run(5);
+    d.set(kFuel, 9);
+    d.run(5);
+    CHECK(d.total() == 1);
+    d.set(kFuel, 7);
+    d.run(120);
+    CHECK(d.said[kLowFuel] == 1 && d.total() == 2);
+    d.set(kFuel, 50);
+    d.run(5);
+    d.set(kFuel, 6);
+    d.run(30);
+    CHECK(d.said[kLowFuel] == 2);
+  }
+  {  // the weather, once a drive
+    Drive cold, hot;
+    cold.set(kOutside, 1);
+    hot.set(kOutside, 38);
+    cold.rolling();
+    hot.rolling();
+    cold.run(150);
+    hot.run(150);
+    CHECK(cold.said[kFreezing] == 1 && cold.total() == 2);
+    CHECK(hot.said[kHotDay] == 1 && hot.total() == 2);
+  }
+  {  // a hot engine is said, again after five minutes, and keeps nothing else back
+    Drive d;
+    d.set(kEngine, 105);
+    d.rolling();
+    CHECK(d.said[kEngineHot] == 0);
+    d.set(kEngine, 121);
+    d.run(60);
+    CHECK(d.said[kEngineHot] == 1);
+    d.to(20, 3);
+    CHECK(d.said[kBrake] == 1);
+    d.run(300);
+    CHECK(d.said[kEngineHot] == 2);
+  }
+  {  // two hours, then the long finish
+    Drive d;
+    d.rolling();
+    d.run(3500);
+    CHECK(d.said[kLongDrive] == 0);
+    d.run(3700);
+    CHECK(d.said[kLongDrive] == 2);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(5);
+    CHECK(d.said[kLongFinish] == 1 && d.said[kFinish] == 0);
+  }
+  {  // the first words go by the clock
+    const int hours[] = {-1, 0, 4, 5, 8, 9, 20, 21};
+    const Cue cues[] = {kStart, kNightStart, kNightStart, kMorningStart,
+                        kMorningStart, kStart, kStart, kNightStart};
+    for (int i = 0; i < 8; ++i) {
+      Drive d;
+      d.codriver.set_hour(hours[i]);
+      d.to(40, 10);
+      CHECK(d.said[cues[i]] == 1 && d.total() == 1);
+    }
+  }
+}
+
+/* Every line there is can be played, and has a voice in it. */
+static void voices() {
+  for (int c = 0; c < kCueCount; ++c) {
+    const VoiceCue cue = voice(static_cast<Cue>(c));
+    CHECK(cue.count);
+    for (size_t i = 0; i < cue.count; ++i) {
+      VoiceReader reader;
+      reader.start(cue.lines[i]);
+      int16_t pcm[333];
+      size_t all = 0, n;
+      double power = 0;
+      while ((n = reader.read(pcm, 333)) != 0) {
+        for (size_t k = 0; k < n; ++k) power += static_cast<double>(pcm[k]) * pcm[k];
+        all += n;
+      }
+      CHECK(all == cue.lines[i].count && all > 16000 && all < 16000 * 12);
+      CHECK(power / all > 500.0 * 500 && power / all < 12000.0 * 12000);
+    }
+  }
+}
+
 static void link_files() {
   char dir[] = "/tmp/crewchief-XXXXXX";
   CHECK(mkdtemp(dir));
@@ -236,6 +433,8 @@ int main() {
   readings();
   oil_warm();
   driving();
+  more_driving();
+  voices();
   link_files();
   puts("core: ok");
 }

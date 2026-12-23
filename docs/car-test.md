@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # The test in the car
 
-You need the signed `crewchief-0.0.2.nbt` on your phone and NBT Manager's phone app paired with the car. Stay parked for parts A to C. Start with a cold engine if you can.
+You need the signed `crewchief-0.0.3.nbt` on your phone and NBT Manager's phone app paired with the car. Stay parked for parts A to C. Start with a cold engine if you can.
 
 **Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. Open **Crew Chief** from **App Manager**.
 
@@ -35,10 +35,12 @@ If you heard nothing although the row says **Navigation voice**, turn the volume
 
 Set off with maps or music on the screen and drive as you always do. There is nothing to provoke: he should say something when you set off, after a firmer corner or stop, when the oil gets warm (about 180 °F), after five smooth minutes, and when you park after at least three minutes of driving.
 
+On other days he also notices traffic jams, long red lights, a long straight, winding roads, low fuel, ice or heat outside, reversing, another drive mode, an hour at the wheel, and a drive early or late in the day. If the engine gets far too hot, he says so without a joke.
+
 He keeps at least 25 seconds between remarks. In NBT Manager's settings for Crew Chief, **Talk about my driving** makes that more, less or nothing at all.
 
 ## Send back
 
-A photo of the main screen and one of **What happened**. That page lists every line he said and how the car played it. The line starting with **Drive** has the strongest side pull and steering of the trip, which tells us whether the corner limits fit your car and, later, which way is left.
+A photo of the main screen and one of **What happened**. That page lists every line he said and how the car played it. The line starting with **Drive** has the strongest side pull and steering of the trip, which tells us whether the corner limits fit your car and, later, which way is left. The **Drive mode** and **Stability** lines show the car's own numbers for them; if you changed the mode, tell me which ones you used, in order.
 
 To remove the test, uninstall Crew Chief in App Manager.

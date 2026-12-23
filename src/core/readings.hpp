@@ -9,7 +9,7 @@
 
 namespace crew {
 
-enum ReadingId { kOil, kEngine, kOutside, kFuel, kSpeed, kRevs, kGear, kSide, kWheel, kReadingCount };
+enum ReadingId { kOil, kEngine, kOutside, kFuel, kSpeed, kRevs, kGear, kSide, kWheel, kDriveMode, kStability, kReadingCount };
 struct ReadingInfo {
   const char* name;      // on the screen
   const char* property;  // iDrive's

@@ -1,26 +1,99 @@
 # What the co-driver says: <cue>_<number>|<words>. A cue's lines take turns.
-# After a change: tools/make_voice.sh. The cues are src/app/voice.hpp's.
+# After a change: tools/make_voice.sh. The cues are src/core/cue.hpp's.
 radio_check_1|Co-driver here. Radio check. If you can hear me, we're in business.
 background_1|Still here. Did you really think the maps would shut me up?
-oil_warm_1|Oil's warm. Right then. The car's ready. Are you?
-oil_warm_2|Oil's up to temperature. You can stop driving like my gran.
-oil_cold_1|Easy! The oil's still cold.
-oil_cold_2|Cold oil and big revs. What did this engine ever do to you?
+
+# Setting off: by day, in the morning, at night
 start_1|Belts on? Notes open? Off we go.
 start_2|Three, two, one. And we're rolling.
+start_3|Right. You do the pedals, I'll do the talking.
+start_4|Helmet on. Sandwiches packed. Let's go.
+start_5|New stage. Try to impress me.
+morning_start_1|Morning! No coffee for me, I've seen you drive.
+morning_start_2|Early stage today. My eyes are open. Are yours?
+morning_start_3|Good morning. Gently, please. I've just had breakfast.
+night_start_1|Night stage. Lights on, eyes wide.
+night_start_2|It's dark out there. I'll be the brave one.
+night_start_3|Night stage. Watch out for deer. They never read the notes.
+
+# The oil and the engine
+oil_warm_1|Oil's warm. Right then. The car's ready. Are you?
+oil_warm_2|Oil's up to temperature. You can stop driving like my gran.
+oil_warm_3|Oil's warm. The engine says thank you for waiting.
+oil_cold_1|Easy! The oil's still cold.
+oil_cold_2|Cold oil and big revs. What did this engine ever do to you?
+oil_cold_3|Patience! Let the oil wake up first.
+engine_hot_1|This one's no joke. The engine looks hot. Ease off and check your gauges.
+high_revs_1|Oh, listen to that. Better than the radio.
+high_revs_2|That's the good noise. That's why we do this.
+high_revs_3|She's singing! I nearly joined in.
+
+# Speed changes
 launch_1|Ha! Good launch. I think my lunch is still back there.
 launch_2|Blimey! Warn me next time.
 launch_3|Well, that woke me up.
+launch_4|And we're away! I've dropped my pencil.
+launch_5|My neck felt that one.
+push_1|Oh, hello! Where did that come from?
+push_2|Are we late for something?
+push_3|There go my notes. Out the window.
 brake_1|Whoa! Big stop. I've just swallowed my pace notes.
 brake_2|Well, the brakes work. Good to know.
 brake_3|Caution! Eyes up. Look further ahead.
+brake_4|I've left a face print on the windscreen.
+brake_5|My foot was braking too. It didn't help.
+
+# Corners
 corner_1|Tidy corner. I'm writing that one down.
 corner_2|Lovely line. I barely spilled my tea.
 corner_3|Nice and neat. On to the next one.
+corner_4|Good corner. I'd have done it better, of course.
+corner_5|Smooth in, smooth out. Who taught you that?
 big_corner_1|Steady! My helmet's stuck to the window.
 big_corner_2|That was a lot of corner. Breathe.
 big_corner_3|Careful! I'd quite like to finish this stage.
+big_corner_4|I saw my whole life there. Some of it was good.
+twisty_1|Now that is what I call a road. Well driven.
+twisty_2|Left, right, left, right. I've lost my place in the notes.
+twisty_3|So many corners. I need a biscuit.
+
+# Nothing much going on
 smooth_1|Smooth as butter. Are you feeling all right?
 smooth_2|Lovely and smooth. I might have a wee nap.
+smooth_3|Five calm minutes. Who are you, and what have you done with my driver?
+smooth_4|Beautifully smooth. My tea is still in the cup.
+cruise_1|Long straight. Nothing in my notes for miles.
+cruise_2|Straight on. And straight on. I trained for years for this.
+cruise_3|I spy, with my little eye, something beginning with R. It's road.
+traffic_1|Traffic. The slowest stage of the season.
+traffic_2|Stop. Go. Stop. My granny's winning this rally.
+traffic_3|We'll lose no time here. Nobody's moving.
+waiting_1|Still waiting. I could have changed a wheel by now.
+waiting_2|Is this a stop, or have we moved in?
+waiting_3|Take your time, traffic light. We've only got a rally to win.
+
+# The car and the day
+reverse_1|Reverse? The stage goes the other way.
+reverse_2|Going backwards. Bold strategy.
+reverse_3|Backing up. Look behind you, I can't see a thing.
+mode_1|Ooh, you pressed a button. What are we up to?
+mode_2|New mode. Same driver, though.
+mode_3|Different settings. I'll tighten my belts.
+low_fuel_1|Fuel's getting low. I am not pushing.
+low_fuel_2|We're low on fuel. Next service stop, please. And crisps.
+low_fuel_3|The tank's nearly dry. Rallies have been lost this way.
+freezing_1|It's near freezing. Could be ice. Be gentle.
+freezing_2|Cold out there. Watch for ice, especially on bridges.
+hot_day_1|It's roasting outside. I'm melting into this seat.
+hot_day_2|Hot day. Keep some water in the car, for me.
+long_drive_1|That's another hour done. Fancy a wee break?
+long_drive_2|Another hour gone. My legs have gone too. Let's stop soon.
+
+# Parked
 finish_1|Stage complete. Nobody cried. Good work.
 finish_2|And stop. Crew's alive, car's in one piece. I'll take it.
+finish_3|Finish line! I'd open the champagne, but it's a nice interior.
+finish_4|Stage done. I'll go and tell the others we won.
+finish_5|We've arrived. I only closed my eyes twice.
+long_finish_1|What a stage. I can't feel my backside.
+long_finish_2|End of a long one. Well driven. Go and stretch your legs.

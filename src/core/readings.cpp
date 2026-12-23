@@ -17,6 +17,8 @@ const ReadingInfo kReadings[kReadingCount] = {
     {"Gear", "driving.gear", "gear"},
     {"Side pull", "driving.acceleration", "lateral"},
     {"Wheel", "driving.steeringWheel", "angle"},
+    {"Drive mode", "driving.mode", "mode"},
+    {"Stability", "driving.DSCActive", "DSCActive"},
 };
 
 bool json_number(const char* json, const char* key, double* out) {
@@ -42,8 +44,8 @@ Reading take_reading(ReadingId id, const char* json) {
   Reading r = {false, false, 0};
   if (!json) return r;
   // 255, 65535 and the like are how a bus says "no value".
-  static const double kLow[] = {-50, -50, -50, 0, 0, 0, 1, -20, -1000};
-  static const double kHigh[] = {200, 200, 70, 200, 350, 9000, 14, 20, 1000};
+  static const double kLow[] = {-50, -50, -50, 0, 0, 0, 1, -20, -1000, 0, 0};
+  static const double kHigh[] = {200, 200, 70, 200, 350, 9000, 14, 20, 1000, 50, 50};
   r.known = json_number(json, kReadings[id].key, &r.raw) && r.raw >= kLow[id] && r.raw <= kHigh[id];
   r.refused = !r.known;
   return r;
@@ -62,6 +64,8 @@ void reading_text(ReadingId id, const Reading& r, char* out, size_t size) {
     snprintf(out, size, "%s", r.raw == 1 ? "N" : r.raw == 2 ? "R" : r.raw == 3 ? "P" : "D");
   } else if (id == kSide) {
     snprintf(out, size, "%.2f g", r.raw / 9.80665);
+  } else if (id == kDriveMode || id == kStability) {  // what the numbers mean is not known
+    snprintf(out, size, "%.0f", r.raw);
   } else if (id == kWheel) {
     snprintf(out, size, "%.0f\xC2\xB0", r.raw);
   } else {

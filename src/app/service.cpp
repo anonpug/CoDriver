@@ -19,6 +19,13 @@ namespace {
 
 const uint64_t kLatestMs = 60000;  // a wish further off than this is not one
 
+/* The hour of the car's day, -1 when it does not know. */
+int clock_hour() {
+  const time_t t = time(NULL);
+  struct tm local;
+  return t != static_cast<time_t>(-1) && localtime_r(&t, &local) ? local.tm_hour : -1;
+}
+
 class Watch {
  public:
   Watch(const Car& car, const Link& link) : car_(car), link_(link) {
@@ -27,12 +34,13 @@ class Watch {
       noted_[i] = 0;
     }
   }
-  /* The first value of each; then each step of 10 degrees or 5 litres. */
+  /* The first value of each; then each step of 10 degrees or 5 litres, and each
+   * change of the drive mode and the stability control. */
   void note_values() {
     for (int i = 0; i < kReadingCount; ++i) {
       const Reading& r = car_.reading(i);
-      const double step = i == kFuel ? 5 : 10;
-      if (!r.known || (told_[i] && i > kFuel) || (told_[i] && fabs(r.raw - noted_[i]) < step)) continue;
+      const double step = i == kFuel ? 5 : i >= kDriveMode ? 1 : 10;
+      if (!r.known || (told_[i] && i > kFuel && i < kDriveMode) || (told_[i] && fabs(r.raw - noted_[i]) < step)) continue;
       char value[32], line[96];
       reading_text(static_cast<ReadingId>(i), r, value, sizeof(value));
       snprintf(line, sizeof(line), "%s %s (car says %.1f)", kReadings[i].name, value, r.raw);
@@ -78,6 +86,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     if (car.look(now)) {
       watch.note_values();
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
+      codriver.set_hour(clock_hour());
       due = codriver.sample(car.readings(), now);
       Codriver::Trip trip;
       if (codriver.take_trip(&trip)) {

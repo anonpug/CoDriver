@@ -2,7 +2,7 @@
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
-A rally co-driver for your BMW. He talks over your music about how you drive: launches, big stops, corners, smooth stretches, and high revs on cold oil. "Lovely line. I barely spilled my tea."
+A rally co-driver for your BMW. He talks over your music about how you drive: launches, big stops, corners, smooth stretches, traffic jams, long red lights, low fuel, and high revs on cold oil. "Lovely line. I barely spilled my tea."
 
 He knows nothing about the road ahead, so he only comments on what has just happened. **Never drive by what he says.**
 
@@ -20,7 +20,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 - [Everything he can say](assets/voice/lines.txt)
 - [Build it](docs/development.md)
 
-It reads temperatures, fuel level, speed, revs, gear, side acceleration and steering angle from iDrive, and sends the car nothing. They stay on the head unit. It needs NBT Manager on an NBT Evo head unit. The voice is a Scottish computer voice, standing in for a better one.
+It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode and stability control from iDrive, and sends the car nothing. They stay on the head unit. It needs NBT Manager on an NBT Evo head unit. The voice is a Scottish computer voice, standing in for a better one.
 
 [License: MPL-2.0](LICENSE) · [Notices](legal/README.md) · [Disclaimer](DISCLAIMER.md)
 

@@ -34,6 +34,7 @@ bool Speaker::say(Cue cue, uint64_t now) {
   if (!turn_[cue]) turn_[cue] = 1 + static_cast<size_t>(now / 7 % lines.count);
   cue_ = cue;
   line_ = lines.lines[turn_[cue] - 1];
+  reader_.start(line_);
   turn_[cue] = turn_[cue] % lines.count + 1;
   sent_ = 0;
   started_ = now;
@@ -48,10 +49,13 @@ bool Speaker::pump(uint64_t now) {
       return finish(kNoMixer);
     uint64_t due = (now - started_ + kAheadMs) * kVoiceRate / 1000;
     if (due > line_.count) due = line_.count;
-    const size_t part = static_cast<size_t>(due) - sent_;
-    if (due > sent_ && !prompts_.write(line_.samples + sent_, part * sizeof(int16_t)))
-      return finish(kDropped);
-    if (due > sent_) sent_ += part;
+    while (sent_ < due) {
+      int16_t pcm[1024];
+      const size_t room = sizeof(pcm) / sizeof(pcm[0]), wanted = static_cast<size_t>(due) - sent_;
+      const size_t part = reader_.read(pcm, wanted < room ? wanted : room);
+      if (!part || !prompts_.write(pcm, part * sizeof(pcm[0]))) return finish(kDropped);
+      sent_ += part;
+    }
     if (sent_ < line_.count) return false;
     if (!prompts_.end()) return finish(kDropped);
     state_ = kWaiting;

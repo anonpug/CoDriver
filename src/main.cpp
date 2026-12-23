@@ -70,7 +70,7 @@ class Screen {
  public:
   Screen(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, Car& car, const Link& link)
       : lifecycle_(lifecycle), window_(window), car_(car), link_(link), background_(link),
-        in_journal_(false), next_cue_(kOilWarm), journal_at_(0) {}
+        in_journal_(false), next_cue_(kStart), journal_at_(0) {}
   void fill(uint64_t now) {
     if (in_journal_) {
       if (!journal_at_ || now - journal_at_ >= 1000) {
@@ -112,7 +112,7 @@ void Screen::choose(size_t row, uint64_t now) {
     (void)speaker_.say(kRadioCheck, now);
   } else if (row == kRowChat) {
     // Round the cues, so that every line is heard in the end.
-    if (speaker_.say(static_cast<Cue>(next_cue_), now) && ++next_cue_ == kCueCount) next_cue_ = kOilWarm;
+    if (speaker_.say(static_cast<Cue>(next_cue_), now) && ++next_cue_ == kCueCount) next_cue_ = kStart;
   } else if (row == kRowLater) {
     link_.note("Asked the background to talk in 30 s");
     background_.ask(now, now + kLaterMs);

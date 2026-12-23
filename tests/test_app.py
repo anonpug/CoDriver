@@ -111,6 +111,12 @@ class CheckLaunchTest(unittest.TestCase):
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
+def words(cue):
+    """A pattern for any of a cue's lines."""
+    lines = (line.partition("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines())
+    return '"(' + "|".join(re.escape(text) for name, _, text in lines if re.fullmatch(cue + r"_\d+", name)) + ')"'
+
+
 class LaunchTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="nbt-crewchief-"))
@@ -264,13 +270,14 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         time.sleep(1)
         self.value("driving.speedActual", '{"speedActual":50}')
-        service.wait(r'Mixed with music: "(Belts on|Three, two)', 8)
+        # The hour of the day decides between three starts.
+        service.wait(f"Mixed with music: {words('(morning_|night_)?start')}", 8)
         self.assertGreater(self.loudest(), 8000)
         time.sleep(24)
         self.value("driving.acceleration", '{"acceleration":{"lateral":-4.51,"longitudinal":0.20}}')
         time.sleep(1.5)
         self.value("driving.acceleration", '{"acceleration":{"lateral":-0.40,"longitudinal":0.20}}')
-        service.wait(r'Mixed with music: "(Tidy|Lovely line|Nice)', 8)
+        service.wait(f"Mixed with music: {words('corner')}", 8)
         self.value("driving.speedActual", '{"speedActual":0}')
         self.value("driving.gear", '{"gear":3}')
         self.until(lambda: "Drive: side -4.51 to 0.00" in self.journal(), 3)
@@ -318,7 +325,8 @@ class PackageTest(unittest.TestCase):
             for line in ("app=crewchief", "bridge=1.10", "bridge-uses=show,controller",
                          "bridge-optional=status,live-settings,touch,car-data,service",
                          "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
-                         "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel"):
+                         "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,"
+                         "driving.mode,driving.DSCActive"):
                 self.assertIn(line, lines)
 
 

@@ -5,8 +5,24 @@ lines.txt as arrays, by cue (src/app/voice.hpp). A cue without a line, or a
 line of an unknown cue, does not compile."""
 from pathlib import Path
 import re
+import struct
 import sys
-import wave
+
+
+def adpcm(path):
+    """A WAV file's sound and its number of samples: 16 kHz mono IMA ADPCM."""
+    data, at, parts = path.read_bytes(), 12, {}
+    while at + 8 <= len(data):
+        name, size = struct.unpack("<4sI", data[at:at + 8])
+        parts[name] = data[at + 8:at + 8 + size]
+        at += 8 + size + size % 2
+    fmt = struct.unpack("<HHIIHHHH", parts[b"fmt "][:20])
+    if (fmt[0], fmt[1], fmt[2], fmt[4], fmt[5]) != (17, 1, 16000, 256, 4):
+        sys.exit(f"{path}: not 16 kHz mono IMA ADPCM in blocks of 256 bytes")
+    sound = parts[b"data"]
+    # A block: its first sample, then two in each byte.
+    room = sum(1 + 2 * (len(sound[k:k + 256]) - 4) for k in range(0, len(sound), 256))
+    return sound, min(struct.unpack("<I", parts[b"fact"][:4])[0], room)
 
 
 def main():
@@ -21,15 +37,11 @@ def main():
         cues.setdefault(cue, [])
         if int(number) != len(cues[cue]) + 1 or '"' in words or "\\" in words:
             sys.exit(f"{lines}: {line}")
-        with wave.open(str(lines.parent / f"{name}.wav")) as w:
-            if (w.getnchannels(), w.getsampwidth(), w.getframerate()) != (1, 2, 16000):
-                sys.exit(f"{name}.wav: not 16 kHz mono 16-bit")
-            data = w.readframes(w.getnframes())
-        samples = [int.from_bytes(data[k:k + 2], "little", signed=True) for k in range(0, len(data), 2)]
-        text.append(f"const int16_t k_{name}[] = {{")
-        text += [",".join(map(str, samples[k:k + 24])) + "," for k in range(0, len(samples), 24)]
+        sound, count = adpcm(lines.parent / f"{name}.wav")
+        text.append(f"const uint8_t k_{name}[] = {{")
+        text += [",".join(map(str, sound[k:k + 32])) + "," for k in range(0, len(sound), 32)]
         text.append("};")
-        cues[cue].append(f'{{"{words}", k_{name}, {len(samples)}u}}')
+        cues[cue].append(f'{{"{words}", k_{name}, {count}u}}')
     for cue, rows in cues.items():
         text.append(f"const VoiceLine k_{cue}[] = {{{', '.join(rows)}}};")
     text += ["const VoiceCue kNone = {0, 0};", "}  // namespace", "VoiceCue voice(Cue cue) {", "  switch (cue) {"]

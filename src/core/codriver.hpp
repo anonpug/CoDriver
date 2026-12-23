@@ -25,6 +25,8 @@ class Codriver {
  public:
   Codriver();
   void set_talk(Talk talk) { talk_ = talk; }
+  /* The hour of the day for the first words of a drive; -1: not known. */
+  void set_hour(int hour) { hour_ = hour; }
   /* `readings`: kReadingCount of them. kCueCount: nothing to say. */
   Cue sample(const Reading* readings, uint64_t now);
 
@@ -37,17 +39,57 @@ class Codriver {
   bool take_trip(Trip* trip);
 
  private:
-  Cue happened(const Reading* readings, uint64_t now);
+  /* What has just happened, and, when nothing has, what has been so for a
+   * while. */
+  Cue moment(const Reading* readings, uint64_t now);
+  Cue condition(const Reading* readings, uint64_t now);
+  void said(Cue cue);
+  bool too_soon(Cue cue, uint64_t now) const;
+  Cue start_cue() const;
+  bool changed_mode(const Reading& mode, uint64_t now);
   Cue speed_cue(double speed, uint64_t now);
   Cue corner_cue(const Reading& side, double speed, uint64_t now);
-  bool revs_on_cold_oil(const Reading& revs, const Reading& oil, uint64_t now);
 
   struct Sample {
     uint64_t at;
     double speed;
   };
-  static const size_t kSamples = 16;
+  static const size_t kSamples = 24;
+  /* True once something has been so for `ms`. */
+  class Lasting {
+   public:
+    Lasting() : since_(0), on_(false) {}
+    bool look(bool so, uint64_t now, uint64_t ms) {
+      if (so && !on_) since_ = now;
+      on_ = so;
+      return on_ && now - since_ >= ms;
+    }
+
+   private:
+    uint64_t since_;
+    bool on_;
+  };
+  /* The times of the last few of something. */
+  class Recent {
+   public:
+    static const unsigned kMost = 5;
+    Recent() : count_(0) {}
+    void add(uint64_t now) {
+      for (unsigned i = kMost - 1; i; --i) at_[i] = at_[i - 1];
+      at_[0] = now;
+      if (count_ < kMost) ++count_;
+    }
+    bool within(unsigned n, uint64_t now, uint64_t ms) const { return count_ >= n && now - at_[n - 1] <= ms; }
+    void clear() { count_ = 0; }
+
+   private:
+    uint64_t at_[kMost];
+    unsigned count_;
+  };
+
   Talk talk_;
+  int hour_;
+  uint64_t said_last_[kCueCount];  // 0: not yet
   Sample past_[kSamples];
   size_t past_count_;
   uint64_t last_at_, said_at_;
@@ -59,9 +101,20 @@ class Codriver {
   bool turning_;
   double turn_peak_;
   uint64_t turn_since_;
-  bool revving_;
-  uint64_t revs_since_, cold_said_at_;
+  bool pushing_, push_seen_;
+  Lasting cold_revs_, high_revs_, engine_hot_, low_fuel_, reverse_, standing_;
+  Recent corners_, stops_;
+  bool reversing_, stopped_, waited_;
+  double mode_, new_mode_;
+  bool mode_known_, mode_changing_;
+  uint64_t mode_since_;
+  double cruise_speed_;
+  uint64_t cruise_ms_;
   uint64_t moving_ms_, smooth_ms_;
+  // This drive.
+  uint64_t drive_since_;
+  unsigned hours_said_;
+  bool fuel_said_, weather_said_;
   Trip trip_;
   bool trip_any_, trip_over_;
 };

@@ -33,7 +33,7 @@ stamp = $(OBJ_DIR)/$(1).stamp
 CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp
 VOICE_SRC := $(BUILD_DIR)/gen/voice.cpp
 VOICE := assets/voice/lines.txt $(wildcard assets/voice/*.wav)
-APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/service.cpp src/app/screen.cpp src/main.cpp $(VOICE_SRC)
+APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/screen.cpp src/main.cpp $(VOICE_SRC)
 
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 WARN := -std=c++11 -O2 -Wall -Wextra -Werror -Wno-format-truncation -fno-exceptions -fno-rtti
@@ -70,7 +70,7 @@ host: $(HOST_APP)
 
 # --- Tests: the core's, the SDK's mixer as a stand-in for the car's, the
 # pictures of the screens, then the program started as NBT Manager does. ---
-TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/screen.cpp $(VOICE_SRC)
+TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/screen.cpp $(VOICE_SRC)
 $(addprefix $(BUILD_DIR)/tests/host/,$(TOOLS)): $(BUILD_DIR)/tests/host/%: $(OBJ_DIR)/host/tests/%.o $(call objs,host,$(TOOL_SRC)) $(NBT_SDK_UI_HOST_LIBS)
 	@mkdir -p $(dir $@)
 	$(CXX) $^ $(NBT_SDK_HOST_LDLIBS) -o $@

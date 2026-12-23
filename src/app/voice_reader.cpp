@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "app/voice.hpp"
+
+namespace crew {
+
+namespace {
+const int kStepMax = 88;
+const int16_t kSteps[kStepMax + 1] = {
+    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,
+    25,    28,    31,    34,    37,    41,    45,    50,    55,    60,    66,    73,    80,
+    88,    97,    107,   118,   130,   143,   157,   173,   190,   209,   230,   253,   279,
+    307,   337,   371,   408,   449,   494,   544,   598,   658,   724,   796,   876,   963,
+    1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,  2272,  2499,  2749,  3024,  3327,
+    3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,  9493,  10442, 11487,
+    12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+const int kMoves[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
+const unsigned kBlockSamples = 1 + 2 * (kVoiceBlock - 4);
+
+int within(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
+}  // namespace
+
+void VoiceReader::start(const VoiceLine& line) {
+  at_ = line.sound;
+  left_ = line.count;
+  sample_ = step_ = 0;
+  in_block_ = 0;
+}
+
+size_t VoiceReader::read(int16_t* out, size_t max) {
+  size_t n = 0;
+  for (; n < max && left_; ++n, --left_) {
+    if (!in_block_) {  // the block's head: a sample, and the size of the next step
+      const int first = at_[0] | at_[1] << 8;
+      sample_ = first >= 32768 ? first - 65536 : first;
+      step_ = within(at_[2], 0, kStepMax);
+      at_ += 4;
+    } else {
+      const unsigned code = in_block_ & 1 ? *at_ & 15u : *at_ >> 4;
+      if (!(in_block_ & 1)) ++at_;
+      const int step = kSteps[step_];
+      int change = step >> 3;
+      if (code & 1) change += step >> 2;
+      if (code & 2) change += step >> 1;
+      if (code & 4) change += step;
+      sample_ = within(code & 8 ? sample_ - change : sample_ + change, -32768, 32767);
+      step_ = within(step_ + kMoves[code & 7], 0, kStepMax);
+    }
+    out[n] = static_cast<int16_t>(sample_);
+    if (++in_block_ == kBlockSamples) in_block_ = 0;
+  }
+  return n;
+}
+
+}  // namespace crew

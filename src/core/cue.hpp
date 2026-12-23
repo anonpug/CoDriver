@@ -9,15 +9,33 @@ namespace crew {
 enum Cue {
   kRadioCheck,
   kBackground,
+  // Moments: said at once or not at all.
+  kStart,
+  kMorningStart,
+  kNightStart,
   kOilWarm,
   kOilCold,  // high revs on cold oil
-  kStart,
+  kEngineHot,
+  kHighRevs,
   kLaunch,
+  kPush,  // much faster all of a sudden, on the move
   kBrake,
   kCorner,
   kBigCorner,
-  kSmooth,
+  kTwisty,  // one corner after the other
+  kReverse,
+  kMode,  // the driving mode was changed
   kFinish,
+  kLongFinish,
+  // Conditions: they last, and wait for a quiet moment.
+  kLowFuel,
+  kFreezing,
+  kHotDay,
+  kLongDrive,
+  kTraffic,
+  kWaiting,  // standing, not in Park
+  kCruise,
+  kSmooth,
   kCueCount  // none
 };
 

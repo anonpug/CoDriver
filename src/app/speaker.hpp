@@ -44,6 +44,7 @@ class Speaker {
   nbt::app::MixPrompts prompts_;
   Cue cue_;
   VoiceLine line_;
+  VoiceReader reader_;
   size_t turn_[kCueCount];
   size_t sent_;
   uint64_t started_, waiting_since_;
