@@ -14,7 +14,7 @@ const double kBrakeDrop = 25;  // km/h within kBrakeMs: about 0.35 g
 const uint64_t kBrakeMs = 2000;
 const double kTurnIn = 3.5, kTurnOut = 2.5, kTurnBig = 6;  // m/s2
 const double kTurnSpeed = 30;
-const uint64_t kTurnMs = 800;
+const uint64_t kTurnMs = 1200;  // more than one value, should the car give one a second
 const uint64_t kTwistyMs = 60000;
 const double kPushGain = 30, kPushFrom = 40;  // km/h, within kPushMs
 const uint64_t kPushMs = 4000;
@@ -26,6 +26,15 @@ const double kCruiseAt = 85, kCruiseBand = 6;    // km/h
 const uint64_t kMinute = 60000;
 const uint64_t kStageMs = 3 * kMinute, kLongStageMs = 45 * kMinute;
 const uint64_t kGapMs = 2000;  // no look at the car for this long: start anew
+const uint64_t kRestMs = 10 * kMinute;  // at rest for this long: the drive is over
+const uint64_t kHoldMs = 10000;
+const uint64_t kModeSettledMs = 10000;  // the car waking up sets its mode too
+
+/* A drive's first or last words: worth saying a little late. */
+bool frames_drive(Cue cue) {
+  return cue == kStart || cue == kMorningStart || cue == kNightStart || cue == kFinish ||
+         cue == kLongFinish;
+}
 
 /* How long until the same thing is said again; 0: whenever it happens. */
 uint64_t again_after(Cue cue) {
@@ -52,11 +61,13 @@ Talk talk_from(const char* setting) {
 
 Codriver::Codriver()
     : talk_(kTalkNormal), hour_(-1), past_count_(0), last_at_(0), said_at_(0), parked_(true),
-      said_(false), still_since_(0), rolling_since_(0), still_(false), rolling_(false),
+      said_(false), held_(kCueCount), held_since_(0), still_since_(0), rolling_since_(0),
+      still_(false), rolling_(false),
       braking_(false), brake_seen_(false), turning_(false), turn_peak_(0), turn_since_(0),
-      pushing_(false), push_seen_(false), reversing_(false), stopped_(false), waited_(false),
+      pushing_(false), push_seen_(false), reversing_(false), stopped_(false), waited_(false), has_park_(false),
       mode_(0), new_mode_(0), mode_known_(false), mode_changing_(false), mode_since_(0),
-      cruise_speed_(0), cruise_ms_(0), moving_ms_(0), smooth_ms_(0), drive_since_(0),
+      mode_first_(0),
+      cruise_speed_(0), cruise_ms_(0), moving_ms_(0), smooth_ms_(0), driving_ms_(0),
       hours_said_(0), fuel_said_(false), weather_said_(false), trip_any_(false),
       trip_over_(false) {
   memset(past_, 0, sizeof(past_));
@@ -64,18 +75,22 @@ Codriver::Codriver()
   memset(&trip_, 0, sizeof(trip_));
 }
 
-Cue Codriver::sample(const Reading* readings, uint64_t now) {
+Cue Codriver::sample(const Reading* readings, uint64_t now, bool busy) {
   Cue cue = moment(readings, now);
-  if (cue == kCueCount) cue = condition(readings, now);
-  if (cue == kCueCount || talk_ == kTalkOff || too_soon(cue, now)) return kCueCount;
+  const Cue lasting = condition(readings, now);
+  if (frames_drive(cue)) {
+    held_ = cue;
+    held_since_ = now;
+  }
+  if (now - held_since_ > kHoldMs) held_ = kCueCount;
+  if (cue == kCueCount) cue = held_ != kCueCount ? held_ : lasting;
+  if (busy || cue == kCueCount || talk_ == kTalkOff || too_soon(cue, now)) return kCueCount;
   // One remark at a time. A moment that was held back is not said later: it
   // would be about a corner long gone.
   const uint64_t gap = talk_ == kTalkOften ? 8000 : talk_ == kTalkNormal ? 25000 : 90000;
-  const bool always = cue == kOilCold || cue == kEngineHot || cue == kStart || cue == kMorningStart ||
-                      cue == kNightStart || cue == kFinish || cue == kLongFinish;
-  if (said_ && now - said_at_ < (always ? 5000 : gap)) return kCueCount;
-  said_ = true;
-  said_at_ = now;
+  const bool always = cue == kOilCold || cue == kEngineHot || frames_drive(cue);
+  if (said_ && now - said_at_ < (always ? kShortGapMs : gap)) return kCueCount;
+  spoke(now);
   said_last_[cue] = now;
   said(cue);
   return cue;
@@ -87,6 +102,7 @@ bool Codriver::too_soon(Cue cue, uint64_t now) const {
 
 /* What is not to be said twice about the same thing. */
 void Codriver::said(Cue cue) {
+  if (cue == held_) held_ = kCueCount;
   if (cue == kTwisty) corners_.clear();
   if (cue == kTraffic) stops_.clear();
   if (cue == kWaiting) waited_ = true;
@@ -94,6 +110,25 @@ void Codriver::said(Cue cue) {
   if (cue == kFreezing || cue == kHotDay) weather_said_ = true;
   if (cue == kLongDrive) ++hours_said_;
   if (cue == kSmooth || cue == kCruise) smooth_ms_ = cruise_ms_ = 0;
+}
+
+/* Nobody looked for a while: what was seen before says nothing about now. */
+void Codriver::start_anew(bool new_drive) {
+  cold_revs_.clear();
+  high_revs_.clear();
+  engine_hot_.clear();
+  low_fuel_.clear();
+  reverse_.clear();
+  standing_.clear();
+  resting_.clear();
+  corners_.clear();
+  stops_.clear();
+  reversing_ = mode_known_ = mode_changing_ = false;
+  smooth_ms_ = 0;
+  if (!new_drive) return;
+  end_trip();
+  parked_ = true;
+  moving_ms_ = 0;
 }
 
 Cue Codriver::start_cue() const {
@@ -104,13 +139,34 @@ Cue Codriver::start_cue() const {
 Cue Codriver::moment(const Reading* r, uint64_t now) {
   const uint64_t passed = last_at_ ? now - last_at_ : 0;
   last_at_ = now;
+  if (passed > kGapMs) start_anew(passed >= kRestMs);
+  // What needs no speed. Each of them looks every time.
+  const bool revs = r[kRevs].known && r[kOil].known;
+  const bool cold = cold_revs_.look(revs && r[kOil].raw < kColdOil && r[kRevs].raw >= kColdRevs, now, 1000);
+  const bool sings = high_revs_.look(revs && r[kOil].raw >= kWarmOil && r[kRevs].raw >= kHighRevsAt, now, 400);
+  const bool hot = engine_hot_.look(r[kEngine].known && r[kEngine].raw >= kEngineHotAt, now, 5000);
+  const bool backwards = reverse_.look(r[kGear].known && r[kGear].raw == 2, now, 800);
+  const bool reversed = backwards && !reversing_;
+  reversing_ = backwards;
+  const bool mode = changed_mode(r[kDriveMode], now);
+  // These two last: once said, they must not keep him from the rest.
+  const bool say_hot = hot && !too_soon(kEngineHot, now), say_cold = cold && !too_soon(kOilCold, now);
   if (!r[kSpeed].known || passed > kGapMs) {
     past_count_ = 0;
     still_ = rolling_ = braking_ = brake_seen_ = pushing_ = push_seen_ = turning_ = false;
     cruise_ms_ = 0;
-    if (!r[kSpeed].known) return kCueCount;
+    if (!r[kSpeed].known) return say_hot ? kEngineHot : say_cold ? kOilCold : kCueCount;
   }
   const double speed = r[kSpeed].raw;
+  const bool park = r[kGear].known && r[kGear].raw == 3 && speed <= kStill;
+  if (park) has_park_ = true;
+  // Without a Park, standing still is all there is to tell a parked car by.
+  const bool rests = park || ((!r[kGear].known || !has_park_) && speed <= kStill);
+  if (!rests && passed <= kGapMs) driving_ms_ += passed;
+  if (resting_.look(rests, now, kRestMs) && !parked_) {  // too short a drive for a finish
+    parked_ = true;
+    moving_ms_ = 0;
+  }
   if (speed >= kDriving && passed <= kGapMs) {
     moving_ms_ += passed;
     smooth_ms_ += passed;
@@ -139,15 +195,7 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
     stops_.add(now);
   }
 
-  // Every one of them looks each time; the first in this order is said.
-  const bool revs = r[kRevs].known && r[kOil].known;
-  const bool cold = cold_revs_.look(revs && r[kOil].raw < kColdOil && r[kRevs].raw >= kColdRevs, now, 1000);
-  const bool sings = high_revs_.look(revs && r[kOil].raw >= kWarmOil && r[kRevs].raw >= kHighRevsAt, now, 400);
-  const bool hot = engine_hot_.look(r[kEngine].known && r[kEngine].raw >= kEngineHotAt, now, 5000);
-  const bool backwards = reverse_.look(r[kGear].known && r[kGear].raw == 2, now, 800);
-  const bool reversed = backwards && !reversing_;
-  reversing_ = backwards;
-  const bool mode = changed_mode(r[kDriveMode], now);
+  // The first in this order is said.
   const Cue pace = speed_cue(speed, now);
   Cue corner = corner_cue(r[kSide], speed, now);
   if (corner != kCueCount) {
@@ -156,9 +204,8 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   }
   if (cold || pace != kCueCount || corner != kCueCount) smooth_ms_ = 0;
 
-  if (r[kGear].known && r[kGear].raw == 3 && speed <= kStill) {  // Park
-    if (trip_any_) trip_over_ = true;
-    trip_any_ = false;
+  if (park) {
+    end_trip();
     smooth_ms_ = 0;
     stops_.clear();
     if (moving_ms_ >= kStageMs) {
@@ -168,16 +215,15 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
       return end;
     }
   }
-  // These two last: once said, they must not keep him from the rest.
-  if (hot && !too_soon(kEngineHot, now)) return kEngineHot;
+  if (say_hot) return kEngineHot;
   if (parked_ && speed >= kRolling && !backwards) {
     parked_ = false;
-    drive_since_ = now;
+    driving_ms_ = 0;
     hours_said_ = 0;
     fuel_said_ = weather_said_ = false;
     return start_cue();
   }
-  if (cold && !too_soon(kOilCold, now)) return kOilCold;
+  if (say_cold) return kOilCold;
   if (pace != kCueCount) return pace;
   if (corner != kCueCount) return corner;
   if (sings) return kHighRevs;
@@ -189,17 +235,17 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
 Cue Codriver::condition(const Reading* r, uint64_t now) {
   const bool low = low_fuel_.look(r[kFuel].known && r[kFuel].raw <= kLowFuelAt, now, 10000);
   if (r[kFuel].known && r[kFuel].raw >= kRefuelled) fuel_said_ = false;
-  if (!r[kSpeed].known || parked_) return kCueCount;
   const bool park = r[kGear].known && r[kGear].raw == 3;
-  // Without a gear nobody can tell a red light from a parked car.
-  const bool waits = standing_.look(stopped_ && r[kGear].known && !park, now, 75000);
-  if (park || now - drive_since_ < kMinute) return kCueCount;
+  // Without a gear, or a Park, nobody can tell a red light from a parked car.
+  const bool stands = r[kSpeed].known && !parked_ && stopped_ && r[kGear].known && has_park_ && !park;
+  const bool waits = standing_.look(stands, now, 75000);
+  if (!r[kSpeed].known || parked_ || park || driving_ms_ < kMinute) return kCueCount;
   if (low && !fuel_said_) return kLowFuel;
   if (r[kOutside].known && !weather_said_) {
     if (r[kOutside].raw <= kFreezingAt) return kFreezing;
     if (r[kOutside].raw >= kHotAt) return kHotDay;
   }
-  if (now - drive_since_ >= (hours_said_ + 1) * 60 * kMinute) return kLongDrive;
+  if (driving_ms_ >= (hours_said_ + 1) * 60 * kMinute) return kLongDrive;
   if (waits && !waited_) return kWaiting;
   if (stops_.within(5, now, 6 * kMinute)) return kTraffic;
   if (cruise_ms_ >= 4 * kMinute) return kCruise;
@@ -211,6 +257,7 @@ Cue Codriver::condition(const Reading* r, uint64_t now) {
  * others on the way. */
 bool Codriver::changed_mode(const Reading& mode, uint64_t now) {
   if (!mode.known) return false;
+  if (!mode_known_) mode_first_ = now;
   if (!mode_known_ || mode.raw == mode_) {
     mode_ = mode.raw;
     mode_known_ = true;
@@ -225,7 +272,7 @@ bool Codriver::changed_mode(const Reading& mode, uint64_t now) {
   if (now - mode_since_ < 1500) return false;
   mode_ = mode.raw;
   mode_changing_ = false;
-  return true;
+  return now - mode_first_ >= kModeSettledMs;
 }
 
 Cue Codriver::speed_cue(double speed, uint64_t now) {

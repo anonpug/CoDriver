@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # The test in the car
 
-You need the signed `crewchief-0.0.3.nbt` on your phone and NBT Manager's phone app paired with the car. Stay parked for parts A to C. Start with a cold engine if you can.
+You need the signed `crewchief-0.0.4.nbt` on your phone and NBT Manager's phone app paired with the car. Stay parked for parts A to C. Start with a cold engine if you can.
 
 **Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. Open **Crew Chief** from **App Manager**.
 
@@ -21,7 +21,7 @@ If you heard nothing although the row says **Navigation voice**, turn the volume
 
 ## B. While you use maps or music
 
-1. Check that **Background** says **Running**.
+1. Check that **Background** says **Running**. It starts when you open Crew Chief and stays until the head unit restarts. To have him on every drive, turn on **Start with the car** for Crew Chief in NBT Manager.
 2. Press **Talk in 30 seconds**, then go to maps or music and leave Crew Chief.
 3. Within 30 seconds you should hear "Still here. Did you really think the maps would shut me up?"
 

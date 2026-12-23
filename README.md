@@ -20,7 +20,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 - [Everything he can say](assets/voice/lines.txt)
 - [Build it](docs/development.md)
 
-It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode and stability control from iDrive, and sends the car nothing. They stay on the head unit. It needs NBT Manager on an NBT Evo head unit. The voice is a Scottish computer voice, standing in for a better one.
+It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit. It needs NBT Manager on an NBT Evo head unit. The voice is a Scottish computer voice, standing in for a better one.
 
 [License: MPL-2.0](LICENSE) · [Notices](legal/README.md) · [Disclaimer](DISCLAIMER.md)
 

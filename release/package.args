@@ -2,8 +2,8 @@
 # Unsigned description for NBT Manager's tools/package.py (one argument per
 # line); `make package` adds the version, sequence, key, output, payload and
 # the notices. The payload is a program of its own, without nbt-runner. Its
-# background service speaks while iDrive shows something else. It reads ten
-# values of the car and sends the car nothing. Speaking needs no capability.
+# background service speaks while iDrive shows something else. It reads the
+# clock and ten values of the car and sends the car nothing. Speaking needs no capability.
 --app
 crewchief
 --compat
@@ -15,7 +15,7 @@ show,controller
 --bridge-optional
 status,live-settings,touch,car-data,service
 --bridge-cds
-engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,driving.mode,driving.DSCActive
+engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,driving.mode,driving.DSCActive,vehicle.time
 --setting
 talk|Talk about my driving|normal|normal,often,rarely,off
 --setting

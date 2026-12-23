@@ -27,8 +27,15 @@ class Codriver {
   void set_talk(Talk talk) { talk_ = talk; }
   /* The hour of the day for the first words of a drive; -1: not known. */
   void set_hour(int hour) { hour_ = hour; }
-  /* `readings`: kReadingCount of them. kCueCount: nothing to say. */
-  Cue sample(const Reading* readings, uint64_t now);
+  /* `readings`: kReadingCount of them. `busy`: something is being said. A cue
+   * counts as said once it is returned; kCueCount: nothing to say. */
+  Cue sample(const Reading* readings, uint64_t now, bool busy);
+  /* For what others say: whether there is room for it, and that it was said. */
+  bool quiet(uint64_t now) const { return !said_ || now - said_at_ >= kShortGapMs; }
+  void spoke(uint64_t now) {
+    said_ = true;
+    said_at_ = now;
+  }
 
   /* The most seen since the last stop in Park, as the car gave it: tells the
    * units and signs after the first drive. */
@@ -37,12 +44,19 @@ class Codriver {
   };
   /* True once after each drive. */
   bool take_trip(Trip* trip);
+  /* The program ends: a drive under way is over too. */
+  void end_trip() {
+    if (trip_any_) trip_over_ = true;
+    trip_any_ = false;
+  }
 
  private:
+  static const uint64_t kShortGapMs = 5000;
   /* What has just happened, and, when nothing has, what has been so for a
    * while. */
   Cue moment(const Reading* readings, uint64_t now);
   Cue condition(const Reading* readings, uint64_t now);
+  void start_anew(bool new_drive);
   void said(Cue cue);
   bool too_soon(Cue cue, uint64_t now) const;
   Cue start_cue() const;
@@ -59,6 +73,7 @@ class Codriver {
   class Lasting {
    public:
     Lasting() : since_(0), on_(false) {}
+    void clear() { on_ = false; }
     bool look(bool so, uint64_t now, uint64_t ms) {
       if (so && !on_) since_ = now;
       on_ = so;
@@ -94,6 +109,8 @@ class Codriver {
   size_t past_count_;
   uint64_t last_at_, said_at_;
   bool parked_, said_;
+  Cue held_;  // a drive's first or last words, waiting for quiet
+  uint64_t held_since_;
   // A launch: standing since, then rolling since.
   uint64_t still_since_, rolling_since_;
   bool still_, rolling_;
@@ -102,17 +119,18 @@ class Codriver {
   double turn_peak_;
   uint64_t turn_since_;
   bool pushing_, push_seen_;
-  Lasting cold_revs_, high_revs_, engine_hot_, low_fuel_, reverse_, standing_;
+  Lasting cold_revs_, high_revs_, engine_hot_, low_fuel_, reverse_, standing_, resting_;
   Recent corners_, stops_;
   bool reversing_, stopped_, waited_;
+  bool has_park_;  // Park was seen: not every gearbox has it
   double mode_, new_mode_;
   bool mode_known_, mode_changing_;
-  uint64_t mode_since_;
+  uint64_t mode_since_, mode_first_;
   double cruise_speed_;
   uint64_t cruise_ms_;
   uint64_t moving_ms_, smooth_ms_;
   // This drive.
-  uint64_t drive_since_;
+  uint64_t driving_ms_;  // out of Park, moving or not
   unsigned hours_said_;
   bool fuel_said_, weather_said_;
   Trip trip_;

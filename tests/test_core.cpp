@@ -56,8 +56,9 @@ struct Drive {
   Codriver codriver;
   Reading r[kReadingCount];
   unsigned long long now;
+  unsigned long long busy_until;
   int said[kCueCount];
-  Drive() : now(100000) {
+  Drive() : now(100000), busy_until(0) {
     memset(r, 0, sizeof(r));
     memset(said, 0, sizeof(said));
     set(kSpeed, 0);
@@ -72,7 +73,7 @@ struct Drive {
   }
   void run(double seconds) {
     for (int i = 0; i < seconds * 5; ++i, now += 200) {
-      const Cue cue = codriver.sample(r, now);
+      const Cue cue = codriver.sample(r, now, now < busy_until);
       if (cue != kCueCount) ++said[cue];
     }
   }
@@ -222,6 +223,9 @@ static void more_driving() {
   }
   {  // a long red light, once; the next one again; never in Park or without a gear
     Drive d;
+    d.set(kGear, 3);
+    d.run(1);
+    d.set(kGear, 5);
     d.rolling();
     d.to(0, 8);
     d.run(70);
@@ -382,6 +386,186 @@ static void more_driving() {
   }
 }
 
+/* What went wrong once, or could. */
+static void corner_cases() {
+  {  // a warning, a start and a finish wait for the line being said
+    Drive d;
+    d.busy_until = d.now + 12000;
+    d.to(40, 10);
+    CHECK(d.total() == 0);
+    d.run(3);
+    CHECK(d.said[kStart] == 1);
+    d.busy_until = d.now + 15000;
+    d.set(kEngine, 125);
+    d.run(14);
+    CHECK(d.said[kEngineHot] == 0);
+    d.run(2);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kEngine, 90);
+    d.run(200);
+    d.to(0, 8);
+    d.busy_until = d.now + 6000;
+    d.set(kGear, 3);
+    d.run(5);
+    CHECK(d.said[kFinish] == 0);
+    d.run(5);
+    CHECK(d.said[kFinish] == 1);
+  }
+  {  // but not for long: the first words do not come in the middle of a drive
+    Drive d;
+    d.busy_until = d.now + 40000;
+    d.to(40, 10);
+    d.run(60);
+    CHECK(d.total() == 0);
+  }
+  {  // a corner is not said late
+    Drive d;
+    d.rolling();
+    d.set(kSide, 5);
+    d.run(2);
+    d.busy_until = d.now + 3000;
+    d.set(kSide, 0);
+    d.run(20);
+    CHECK(d.total() == 1);
+  }
+  {  // others talk too: a remark keeps its distance
+    Drive d;
+    d.rolling();
+    CHECK(d.codriver.quiet(d.now));
+    d.codriver.spoke(d.now);
+    CHECK(!d.codriver.quiet(d.now));
+    d.set(kRevs, 6500);
+    d.run(20);
+    CHECK(d.total() == 1);
+    d.run(10);
+    CHECK(d.said[kHighRevs] == 1);
+  }
+  {  // hours in Park are not hours at the wheel, and a new drive starts anew
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(3 * 3600);
+    CHECK(d.total() == 1);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    d.run(100);
+    CHECK(d.said[kStart] == 2 && d.said[kLongDrive] == 0);
+  }
+  {  // the car slept: nothing from before counts
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 2);
+    d.set(kEngine, 125);
+    d.run(0.4);
+    const int before = d.total();
+    d.now += 8 * 3600000ull;
+    d.run(0.4);
+    CHECK(d.total() == before);
+    d.set(kEngine, 40);
+    d.set(kGear, 5);
+    d.set(kSpeed, 0);
+    d.run(5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2 && d.said[kEngineHot] == 0);
+  }
+  {  // no speed from the car: the warnings still work
+    Drive d;
+    d.r[kSpeed].known = false;
+    d.set(kEngine, 125);
+    d.run(10);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kOil, 20);
+    d.set(kRevs, 5000);
+    d.run(10);
+    CHECK(d.said[kOilCold] == 1 && d.total() == 2);
+  }
+  {  // no gear from the car: a long stop ends the drive
+    Drive d;
+    d.r[kGear].known = false;
+    d.rolling();
+    d.to(0, 8);
+    d.run(900);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2 && d.total() == 2);
+  }
+  {  // a gearbox without Park: a parked car is not waiting at a light
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.run(900);
+    CHECK(d.total() == 1);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2 && d.total() == 2);
+  }
+  {  // the car wakes up and sets its mode: nobody pressed anything
+    Drive d;
+    d.set(kDriveMode, 0);
+    d.run(3);
+    d.set(kDriveMode, 3);
+    d.run(30);
+    CHECK(d.total() == 0);
+  }
+  {  // the program ends in the middle of a drive: its numbers are kept
+    Drive d;
+    d.rolling();
+    Codriver::Trip trip;
+    CHECK(!d.codriver.take_trip(&trip));
+    d.codriver.end_trip();
+    CHECK(d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    d.codriver.end_trip();
+    CHECK(!d.codriver.take_trip(&trip));
+  }
+}
+
+/* Hours of values that make no sense: no crash, and never two remarks at once. */
+static void nonsense() {
+  unsigned seed = 1;
+  for (int round = 0; round < 40; ++round) {
+    Codriver driver;
+    driver.set_talk(kTalkOften);
+    Reading r[kReadingCount];
+    memset(r, 0, sizeof(r));
+    unsigned long long now = 1, last = 0;
+    for (int i = 0; i < 20000; ++i) {
+      seed = seed * 1103515245u + 12345u;
+      const int id = static_cast<int>((seed >> 16) % kReadingCount);
+      seed = seed * 1103515245u + 12345u;
+      char json[64];
+      snprintf(json, sizeof(json), "{\"%s\":%d}", kReadings[id].key,
+               static_cast<int>((seed >> 16) % 400) - (id == kSide || id == kWheel ? 200 : 20));
+      r[id] = take_reading(static_cast<ReadingId>(id), (seed >> 8) % 9 ? json : NULL);
+      now += (seed >> 20) % 977 ? 200 : 700000;
+      const Cue cue = driver.sample(r, now, false);
+      if (cue == kCueCount) continue;
+      CHECK(cue > kBackground && cue < kCueCount && (!last || now - last >= 5000));
+      last = now;
+    }
+  }
+}
+
+/* Anything at all in place of the car's text. */
+static void garbage() {
+  unsigned seed = 7;
+  const char letters[] = "{}\":,.-+eE0123456789 oilgearnainf";
+  for (int i = 0; i < 200000; ++i) {
+    char text[64];
+    seed = seed * 1103515245u + 12345u;
+    const size_t n = (seed >> 16) % (sizeof(text) - 1);
+    for (size_t k = 0; k < n; ++k) {
+      seed = seed * 1103515245u + 12345u;
+      text[k] = letters[(seed >> 16) % (sizeof(letters) - 1)];
+    }
+    text[n] = 0;
+    const char* const starts[] = {"{\"oil\":", "{\"gear\":", ""};
+    const std::string all = std::string(starts[i % 3]) + text;
+    const Reading oil = take_reading(kOil, all.c_str()), gear = take_reading(kGear, all.c_str());
+    CHECK(oil.known != oil.refused && (!oil.known || (oil.raw >= -50 && oil.raw <= 200)));
+    CHECK(gear.known != gear.refused && (!gear.known || (gear.raw >= 1 && gear.raw <= 14)));
+  }
+}
+
 /* Every line there is can be played, and has a voice in it. */
 static void voices() {
   for (int c = 0; c < kCueCount; ++c) {
@@ -424,6 +608,7 @@ static void link_files() {
   FILE* f = fopen((std::string(dir) + "/journal").c_str(), "r");
   fseek(f, 0, SEEK_END);
   CHECK(ftell(f) <= static_cast<long>(Link::kJournalMax) + 256);
+  CHECK(ftell(f) >= static_cast<long>(Link::kJournalMax) / 2 - 256);  // the newer half stays
   fclose(f);
   link.note(std::string(1000, 'x').c_str());
   CHECK(system((std::string("rm -rf ") + dir).c_str()) == 0);
@@ -434,6 +619,9 @@ int main() {
   oil_warm();
   driving();
   more_driving();
+  corner_cases();
+  nonsense();
+  garbage();
   voices();
   link_files();
   puts("core: ok");

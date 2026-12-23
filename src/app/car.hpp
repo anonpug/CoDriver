@@ -9,10 +9,11 @@
 
 namespace crew {
 
-/* The readings, looked at every `period` ms. */
+/* The readings, looked at every `period` ms; those that change slowly once a
+ * second. */
 class Car {
  public:
-  Car() : granted_(false), period_(1000), at_(0) {
+  Car() : granted_(false), period_(1000), at_(0), slow_at_(0), hour_(-1) {
     memset(readings_, 0, sizeof(readings_));
     memset(text_, 0, sizeof(text_));
   }
@@ -23,23 +24,37 @@ class Car {
   bool look(uint64_t now) {
     if (!granted_ || (at_ && now - at_ < period_)) return false;
     at_ = now;
+    const bool all = !slow_at_ || now - slow_at_ >= 1000;
+    if (all) {
+      slow_at_ = now;
+      char text[201];
+      double hour;
+      const bool told = data_.read("vehicle.time", text, sizeof(text), NULL) && json_number(text, "hour", &hour);
+      hour_ = told && hour >= 0 && hour < 24 ? static_cast<int>(hour) : -1;
+    }
     for (int i = 0; i < kReadingCount; ++i) {
+      if (!all && !changes_fast(i)) continue;
       const bool there = data_.read(kReadings[i].property, text_[i], sizeof(text_[i]), NULL);
       if (!there) text_[i][0] = 0;
       readings_[i] = take_reading(static_cast<ReadingId>(i), there ? text_[i] : NULL);
     }
     return true;
   }
+  /* The hour on the car's clock, -1 when it gives none. The head unit's own
+   * clock may be in another time zone. */
+  int hour() const { return hour_; }
   const Reading& reading(int id) const { return readings_[id]; }
   const Reading* readings() const { return readings_; }
   /* The car's own words, "" for none. */
   const char* text(int id) const { return text_[id]; }
 
  private:
+  static bool changes_fast(int id) { return id >= kSpeed && id <= kWheel; }
   nbt::app::CarData data_;
   bool granted_;
   unsigned period_;
-  uint64_t at_;
+  uint64_t at_, slow_at_;
+  int hour_;
   Reading readings_[kReadingCount];
   char text_[kReadingCount][201];
 };

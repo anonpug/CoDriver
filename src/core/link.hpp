@@ -25,12 +25,13 @@ class Link {
   bool open(const char* data_dir);
   bool put(const char* name, const Pair& pair) const;
   bool get(const char* name, Pair* pair) const;
-  /* Adds a line; a full journal starts again. */
+  /* Adds a line; a full journal keeps its newer half. */
   void note(const char* text) const;
   /* The journal's last bytes, whole lines, NUL terminated; its length. */
   size_t tail(char* out, size_t size) const;
 
  private:
+  void halve(const char* journal) const;
   bool path(const char* name, char* out, size_t size) const;
   char dir_[384];
 };

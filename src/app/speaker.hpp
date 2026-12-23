@@ -25,7 +25,9 @@ const char* spoken_text(Spoken how);
 
 class Speaker {
  public:
-  Speaker() : cue_(kRadioCheck), line_(), sent_(0), started_(0), waiting_since_(0), state_(kIdle), last_(kNotYet) {
+  Speaker()
+      : cue_(kRadioCheck), line_(), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
+        last_(kNotYet) {
     for (int i = 0; i < kCueCount; ++i) turn_[i] = 0;
   }
   /* The next of the cue's lines. False while another is being said. */
@@ -47,7 +49,7 @@ class Speaker {
   VoiceReader reader_;
   size_t turn_[kCueCount];
   size_t sent_;
-  uint64_t started_, waiting_since_;
+  uint64_t started_, pumped_, waiting_since_;
   State state_;
   Spoken last_;
 };

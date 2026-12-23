@@ -75,12 +75,21 @@ bool Link::get(const char* name, Pair* pair) const {
   return true;
 }
 
+void Link::halve(const char* journal) const {
+  char next[448], text[kJournalMax / 2];
+  const size_t n = tail(text, sizeof(text));
+  if (!path("journal.next", next, sizeof(next))) return;
+  const int fd = ::open(next, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  const bool ok = fd >= 0 && write_all(fd, text, n);
+  if (fd < 0 || ::close(fd) || !ok || rename(next, journal)) unlink(journal);  // it must not grow
+}
+
 void Link::note(const char* text) const {
   char p[448], line[256];
   if (!path("journal", p, sizeof(p))) return;
   struct stat st;
-  const bool full = !stat(p, &st) && static_cast<size_t>(st.st_size) >= kJournalMax;
-  const int fd = ::open(p, O_WRONLY | O_CREAT | O_APPEND | (full ? O_TRUNC : 0), 0600);
+  if (!stat(p, &st) && static_cast<size_t>(st.st_size) >= kJournalMax) halve(p);
+  const int fd = ::open(p, O_WRONLY | O_CREAT | O_APPEND, 0600);
   if (fd < 0) return;
   int n = snprintf(line, sizeof(line), "%lld %s\n", static_cast<long long>(time(NULL)), text);
   if (n >= static_cast<int>(sizeof(line))) {

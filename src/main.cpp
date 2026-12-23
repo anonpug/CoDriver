@@ -26,7 +26,7 @@ using nbt::app::log_info;
 using nbt::app::monotonic_ms;
 
 const uint64_t kLaterMs = 30000;
-const uint64_t kAskEveryMs = 15000, kAnswerWithinMs = 3000;
+const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
 
 /* Whether the background is there: it answers a request. */
 class Background {

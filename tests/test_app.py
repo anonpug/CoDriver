@@ -110,13 +110,13 @@ class CheckLaunchTest(unittest.TestCase):
                 os.close(lease_fd)
 
 
-@unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
 def words(cue):
     """A pattern for any of a cue's lines."""
     lines = (line.partition("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines())
     return '"(' + "|".join(re.escape(text) for name, _, text in lines if re.fullmatch(cue + r"_\d+", name)) + ')"'
 
 
+@unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
 class LaunchTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="nbt-crewchief-"))
@@ -266,22 +266,37 @@ class LaunchTest(unittest.TestCase):
     def test_the_background_talks_about_the_driving(self):
         self.mixer()
         self.value("driving.gear", '{"gear":5}')
+        self.value("vehicle.time", '{"time":{"hour":22,"minute":5,"second":0,"date":23,"month":12,"weekday":3,"year":2026}}')
         self.value("driving.speedActual", '{"speedActual":0}')
         service = self.service()
         time.sleep(1)
         self.value("driving.speedActual", '{"speedActual":50}')
-        # The hour of the day decides between three starts.
-        service.wait(f"Mixed with music: {words('(morning_|night_)?start')}", 8)
+        service.wait(f"Mixed with music: {words('night_start')}", 8)
         self.assertGreater(self.loudest(), 8000)
         time.sleep(24)
         self.value("driving.acceleration", '{"acceleration":{"lateral":-4.51,"longitudinal":0.20}}')
-        time.sleep(1.5)
+        time.sleep(2)
         self.value("driving.acceleration", '{"acceleration":{"lateral":-0.40,"longitudinal":0.20}}')
         service.wait(f"Mixed with music: {words('corner')}", 8)
         self.value("driving.speedActual", '{"speedActual":0}')
         self.value("driving.gear", '{"gear":3}')
         self.until(lambda: "Drive: side -4.51 to 0.00" in self.journal(), 3)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_a_paused_sentence_is_not_finished_later(self):
+        self.mixer()
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.service()
+        time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        self.until(lambda: self.loudest() > 8000, 5)
+        service.proc.send_signal(signal.SIGSTOP)
+        time.sleep(4)
+        service.proc.send_signal(signal.SIGCONT)
+        service.wait(r'(Dropped|Mixed with music): "', 3)
+        # Stopped on the road: what the drive showed is written down all the same.
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+        self.assertIn("Drive: side", self.journal())
 
     def test_talk_off_is_quiet(self):
         self.mixer()
@@ -296,10 +311,11 @@ class LaunchTest(unittest.TestCase):
 
     def test_an_old_request_is_not_said(self):
         self.mixer()
-        (self.data / "request").write_text("5 6\n")
+        # From before the head unit started: its clock began again, so the time can lie ahead.
+        (self.data / "request").write_text("5 %d\n" % (time.monotonic() * 1000 + 2500))
         service = self.service()
         self.until(lambda: (self.data / "answer").exists(), 3)
-        time.sleep(1.5)
+        time.sleep(4)
         self.assertNotIn("Still", self.journal())
         self.assertEqual(service.stop(), 0)
 
@@ -326,7 +342,7 @@ class PackageTest(unittest.TestCase):
                          "bridge-optional=status,live-settings,touch,car-data,service",
                          "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
                          "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,"
-                         "driving.mode,driving.DSCActive"):
+                         "driving.mode,driving.DSCActive,vehicle.time"):
                 self.assertIn(line, lines)
 
 
