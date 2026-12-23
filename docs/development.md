@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+# Build
+
+Crew Chief is C++11 on the [NBT App SDK](https://github.com/NBTFoundry/sdk), a native program for NBT Evo. It is not a module like GarageBook: at the pinned SDK commit, modules have no voice prompts (`MixPrompts`).
+
+NBT Manager starts the program twice: with the screen (`src/main.cpp`) and as a background service (`src/app/service.cpp`). They share three small files in the app's data folder (`src/core/link.hpp`).
+
+Put the SDK next to this repository at the commit in `release/sdk.ref`, with its submodules, then:
+
+```sh
+make test                  # everything that runs on a desktop
+make test-asan             # the same under AddressSanitizer and UBSan
+make gallery               # the screens as pictures in build/gallery
+make -C ../sdk toolchain   # once
+make native                # build/nbt-crewchief-native
+make package APP_KEY=/path/to/your.key APP_SEQ=1   # needs NBT Manager's repository as ../manager
+```
+
+Raise `APP_SEQ` with every package you install, and keep the key out of the repository. The tests play into the SDK's own mixer, so they show that the sound is sent, not that a car plays it.
+
+The lines are recordings in `assets/voice`, made by `tools/make_voice.sh`. A better voice only replaces those files (16 kHz, mono, 16-bit).

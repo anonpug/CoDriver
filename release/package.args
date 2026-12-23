@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+# Unsigned description for NBT Manager's tools/package.py (one argument per
+# line); `make package` adds the version, sequence, key, output, payload and
+# the notices. The payload is a program of its own, without nbt-runner. Its
+# background service speaks while iDrive shows something else. It reads three
+# values of the car and sends the car nothing. Speaking needs no capability.
+--app
+crewchief
+--compat
+nbt_6.5_armv7
+--bridge
+1.10
+--bridge-uses
+show,controller
+--bridge-optional
+status,live-settings,touch,car-data,service
+--bridge-cds
+engine.temperature,sensors.temperatureExterior,sensors.fuel
+--setting
+debug_log|Debug log|off|off,on
+--property
+Project|anonpug CrewChief
+--property
+Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
+--text
+A car test: does Crew Chief's voice reach the speakers, and which temperatures does the car give?
+--text=
+--text
+It also checks that the voice keeps working while maps or music are on the screen.
+--text=
+--text
+Nothing here has been checked in a car yet. Test while parked.
+--icon
+release/icon.png
+--name
+Crew Chief
