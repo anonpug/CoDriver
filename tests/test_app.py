@@ -20,10 +20,10 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = Path(os.environ.get("NBT_CREWCHIEF_APP", ROOT / "build/nbt-crewchief-host"))
+APP = Path(os.environ.get("NBT_CODRIVER_APP", ROOT / "build/nbt-codriver-host"))
 MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
-MIXER = Path(os.environ.get("NBT_CREWCHIEF_MIXER", ROOT / "build/tests/host/mixer"))
+MIXER = Path(os.environ.get("NBT_CODRIVER_MIXER", ROOT / "build/tests/host/mixer"))
 
 PUSH, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 
@@ -120,7 +120,7 @@ def words(cue):
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
 class LaunchTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="nbt-crewchief-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="nbt-codriver-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.data, self.car = self.tmp / "data", self.tmp / "car"
         self.data.mkdir()
@@ -435,7 +435,7 @@ class LaunchTest(unittest.TestCase):
 class PackageTest(unittest.TestCase):
     def test_nbt_manager_takes_the_package(self):
         """`make package` with this checkout's program, signed with a throw-away key."""
-        verify, program = MGR_DIR / "build/nbt-verify", ROOT / "build/nbt-crewchief-native"
+        verify, program = MGR_DIR / "build/nbt-verify", ROOT / "build/nbt-codriver-native"
         if not verify.exists() or not program.exists():
             if os.environ.get("NBT_REQUIRE_PACKAGES"):
                 self.fail("the program or build/nbt-verify is missing")
@@ -448,9 +448,9 @@ class PackageTest(unittest.TestCase):
                                    f"NBT_MGR_DIR={MGR_DIR.resolve()}", f"NBT_SDK_DIR={SDK_DIR.resolve()}"],
                                   cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
-            lines = subprocess.run([str(verify), "--platform", "qnx6.5-armv7le", str(out), str(public), "crewchief",
+            lines = subprocess.run([str(verify), "--platform", "qnx6.5-armv7le", str(out), str(public), "codriver",
                                     "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout.splitlines()
-            for line in ("app=crewchief", "bridge=1.10", "bridge-uses=show,controller",
+            for line in ("app=codriver", "bridge=1.10", "bridge-uses=show,controller",
                          "bridge-optional=status,live-settings,touch,car-data,service",
                          "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
                          "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,"

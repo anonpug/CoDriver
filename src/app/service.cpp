@@ -116,7 +116,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
       codriver.set_hour(car.hour());
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));
-      if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now);
+      if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now, true);
       note_trip(codriver, link);
     }
     // "Oil's warm" can wait for its turn.
@@ -138,7 +138,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       link.note(line);
       nbt::app::log_info("%s", line);
       if (speaker.last() == kDropped || speaker.last() == kNoMixer) {
-        codriver.failed(speaker.cue(), now);
+        codriver.failed(speaker.cue(), now, speaker.last() == kDropped);
         if (speaker.cue() == kOilWarm) oil_due = true;
       }
     }

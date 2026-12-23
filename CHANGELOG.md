@@ -1,7 +1,12 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Changelog
 
-No version has been checked in a car yet.
+Before 0.0.7 its name was Crew Chief. The readings and their units have not been confirmed in a car yet.
+
+## 0.0.7
+
+- The new name, CoDriver. For NBT Manager it is a new app: uninstall Crew Chief, or both will talk. Settings do not move over.
+- When something cuts him off, he is ready again after ten seconds instead of a minute, so a warning is repeated sooner.
 
 ## 0.0.6
 

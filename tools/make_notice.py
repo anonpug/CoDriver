@@ -19,13 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SDK = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
 RULE = "\n" + "=" * 72 + "\n\n"
 
-HEADER = """Crew Chief for NBT Manager
-Copyright (c) 2026 anonpug and the Crew Chief contributors
+HEADER = """CoDriver for NBT Manager
+Copyright (c) 2026 anonpug and the CoDriver contributors
 Built from the NBTFoundry application template, Copyright (c) 2026 Fabien Poussin (MPL-2.0)
 Original software: MPL-2.0. You may redistribute and modify it under that license.
 This software comes WITHOUT ANY WARRANTY, to the extent permitted by law.
 Not affiliated with or approved by BMW. Trademark rights are separate.
-Source: https://github.com/anonpug/CrewChief
+Source: https://github.com/anonpug/CoDriver
 When redistributing binaries, include applicable notices and provide the source required by the component licenses.
 """
 

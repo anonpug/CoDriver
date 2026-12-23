@@ -5,7 +5,7 @@
 # background service speaks while iDrive shows something else. It reads the
 # clock and ten values of the car and sends the car nothing. Speaking needs no capability.
 --app
-crewchief
+codriver
 --compat
 nbt_6.5_armv7
 --bridge
@@ -21,7 +21,7 @@ talk|Talk about my driving|normal|normal,often,rarely,warnings,off
 --setting
 debug_log|Debug log|off|off,on
 --property
-Project|anonpug CrewChief
+Project|anonpug CoDriver
 --property
 Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 --text
@@ -31,8 +31,8 @@ A rally co-driver with opinions about your launches, braking, corners, traffic a
 It is meant to keep talking while maps or music are on the screen. Turn on Start with the car to have it on every drive.
 --text=
 --text
-Not checked in a car yet. It knows nothing about the road ahead: never drive by what it says.
+Early test version. It knows nothing about the road ahead: never drive by what it says.
 --icon
 release/icon.png
 --name
-Crew Chief
+CoDriver

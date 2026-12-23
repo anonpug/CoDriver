@@ -43,8 +43,8 @@ class Codriver {
   }
 
   /* `cue` did not reach the speakers: it does not count as said, and nothing
-   * is tried for a minute. */
-  void failed(Cue cue, uint64_t now);
+   * is tried for a minute; for ten seconds when it was `cut_short`. */
+  void failed(Cue cue, uint64_t now, bool cut_short = false);
 
   /* One drive: from setting off until Park (after a short drive: a minute in
    * Park). The extremes are as the car gave them: they tell the units and

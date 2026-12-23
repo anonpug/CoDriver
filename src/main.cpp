@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Crew Chief. NBT Manager starts this program twice: once with the
+/* CoDriver. NBT Manager starts this program twice: once with the
  * screen (here) and once as the background service (app/service.cpp). */
 #include <stdio.h>
 #include <string.h>
@@ -219,7 +219,7 @@ void Screen::run() {
 
 int run_screen(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   nbt::ui::Window window;
-  const nbt::ui::WindowConfig look = {"Crew Chief", 0, 0, false, NULL, 0};
+  const nbt::ui::WindowConfig look = {"CoDriver", 0, 0, false, NULL, 0};
   if (!window.open(lifecycle, look)) return 1;
   Screen* screen = new Screen(lifecycle, window, car, link);  // large: not on the stack
   int result = 1;
@@ -240,7 +240,7 @@ int run_screen(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
 }  // namespace crew
 
 int main(int argc, char** argv) {
-  nbt::app::log_init("crewchief");
+  nbt::app::log_init("codriver");
   nbt::app::Lifecycle lifecycle;
   const int started = lifecycle.init(argc, argv);
   if (started != 0) return started;

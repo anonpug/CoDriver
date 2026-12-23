@@ -29,7 +29,8 @@ const uint64_t kStageMs = 3 * kMinute, kLongStageMs = 45 * kMinute;
 const uint64_t kGapMs = 2000;  // no look at the car for this long: start anew
 // At rest for this long the drive is over: in Park, and where Park is not known.
 const uint64_t kParkedMs = kMinute, kRestMs = 10 * kMinute;
-const uint64_t kFailedMs = kMinute;
+const uint64_t kFailedMs = kMinute;  // no way to the speakers
+const uint64_t kCutShortMs = 10000;  // something else took the sound for a moment
 const uint64_t kHoldMs = 10000;
 const uint64_t kModeSettledMs = 10000;  // the car waking up sets its mode too
 
@@ -118,8 +119,8 @@ Cue Codriver::sample(const Reading* readings, uint64_t now, bool busy) {
   return kCueCount;
 }
 
-void Codriver::failed(Cue cue, uint64_t now) {
-  mute_until_ = now + kFailedMs;
+void Codriver::failed(Cue cue, uint64_t now, bool cut_short) {
+  mute_until_ = now + (cut_short ? kCutShortMs : kFailedMs);
   if (cue >= kCueCount) return;
   said_last_[cue] = 0;
   if (cue == kWaiting) waited_ = false;

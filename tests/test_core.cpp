@@ -593,6 +593,17 @@ static void corner_cases() {
     d.run(90);
     CHECK(d.said[kLowFuel] == 2);
   }
+  {  // cut short: a warning is repeated soon
+    Drive d;
+    d.set(kEngine, 125);
+    d.run(6);
+    CHECK(d.said[kEngineHot] == 1);
+    d.codriver.failed(kEngineHot, d.now, true);
+    d.run(8);
+    CHECK(d.total() == 1);
+    d.run(4);
+    CHECK(d.said[kEngineHot] == 2);
+  }
 }
 
 /* The setting "warnings", and quiet until Park. */
@@ -746,7 +757,7 @@ static void voices() {
 }
 
 static void link_files() {
-  char dir[] = "/tmp/crewchief-XXXXXX";
+  char dir[] = "/tmp/codriver-XXXXXX";
   CHECK(mkdtemp(dir));
   Link link;
   Pair p = {0, 0, 0};

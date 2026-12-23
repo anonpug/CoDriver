@@ -56,7 +56,7 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
   rows.add("Background", kItemEntry, value, s.service ? kItemOk : s.asked_service ? kItemWarn : 0);
   rows.add("What happened", kItemEntry, "", kItemNav);
 
-  page.title = "Crew Chief";
+  page.title = "CoDriver";
   page.items = &rows;
   page.detail_x = 210;
   page.hint = s.words[0] ? s.words : "He knows nothing of the road ahead. Hold BACK to close.";

@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # The test in the car
 
-You need the signed `crewchief-0.0.6.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
+You need the signed `codriver-0.0.7.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
 
-**Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. Open **Crew Chief** from **App Manager**.
+**Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk. Open **CoDriver** from **App Manager**.
 
 ## A. The speakers
 
@@ -21,8 +21,8 @@ If you heard nothing although the row says **Navigation voice**, turn the volume
 
 ## B. While you use maps or music
 
-1. Check that **Background** says **Running**. It starts when you open Crew Chief and stays until the head unit restarts. To have him on every drive, turn on **Start with the car** for Crew Chief in NBT Manager.
-2. Press **Talk in 30 seconds**, then go to maps or music and leave Crew Chief.
+1. Check that **Background** says **Running**. It starts when you open CoDriver and stays until the head unit restarts. To have him on every drive, turn on **Start with the car** for CoDriver in NBT Manager.
+2. Press **Talk in 30 seconds**, then go to maps or music and leave CoDriver.
 3. Within 30 seconds you should hear "Still here. Did you really think the maps would shut me up?"
 
 ## C. The readings
@@ -37,7 +37,7 @@ Set off with maps or music on the screen and drive as you always do. There is no
 
 On other days he also notices traffic jams, long red lights, a long straight, winding roads, low fuel, ice or heat outside, reversing, another drive mode, an hour at the wheel, and a drive early or late in the day. If the engine gets far too hot, he says so without a joke.
 
-He keeps at least 25 seconds between remarks (8 when set to often, 90 when set to rarely). A drive's first and last words, "oil's warm", and the warnings about cold oil, a hot engine and hot oil need only 5. In NBT Manager's settings for Crew Chief, **Talk about my driving** changes that, or leaves only the warnings, or nothing at all.
+He keeps at least 25 seconds between remarks (8 when set to often, 90 when set to rarely). A drive's first and last words, "oil's warm", and the warnings about cold oil, a hot engine and hot oil need only 5. In NBT Manager's settings for CoDriver, **Talk about my driving** changes that, or leaves only the warnings, or nothing at all.
 
 With a passenger, also try his manners: does he wait for or talk over the car's own navigation, a phone call and the parking sounds? The app cannot see any of them.
 
@@ -45,4 +45,4 @@ With a passenger, also try his manners: does he wait for or talk over the car's 
 
 A photo of the main screen and one of **What happened**. That page lists every line he said and how the car played it. The line starting with **Drive** is written when you park (after a drive of under three minutes: a minute later). It has the strongest side pull and steering of the trip, which tells us whether the corner limits fit your car and, later, which way is left. The **Drive mode** and **Stability** lines show the car's own numbers for them; if you changed the mode, tell me which ones you used, in order.
 
-To remove the test, uninstall Crew Chief in App Manager.
+To remove the test, uninstall CoDriver in App Manager.
