@@ -501,7 +501,7 @@ class PackageTest(unittest.TestCase):
             lines = subprocess.run([str(verify), "--platform", "qnx6.5-armv7le", str(out), str(public), "codriver",
                                     "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout.splitlines()
             for line in ("app=codriver", "bridge=1.10", "bridge-uses=show,controller",
-                         "bridge-optional=status,live-settings,touch,car-data,service",
+                         "bridge-optional=status,live-settings,touch,car-data,service,companion",
                          "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
                          "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,"
                          "driving.mode,driving.DSCActive,vehicle.time"):
