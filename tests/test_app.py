@@ -324,6 +324,28 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_the_screen_finds_a_restarted_service(self):
+        """NBT Manager starts a service that crashed again."""
+        first, app = self.service(), self.screen()
+        answer = lambda: (self.data / "answer").read_text().split() if (self.data / "answer").exists() else ["", "", ""]
+        self.until(lambda: answer()[0], 3)
+        began = answer()[1]
+        time.sleep(0.5)
+        self.push()
+        self.until(lambda: answer()[2] == "1", 3)
+        first.proc.kill()
+        first.proc.wait()
+        time.sleep(1)
+        second = self.service()
+        # The new one answers what the screen asked last, and is not quiet.
+        self.until(lambda: answer()[1] != began and answer()[2] == "0", 3)
+        time.sleep(0.5)
+        self.push()  # which the screen knows: this asks for quiet, not for its end
+        self.until(lambda: answer()[2] == "1", 3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertEqual(second.stop(), 0, second.seen[-20:])
+
     def test_old_values_are_not_news(self):
         """The car sleeps: its last values stay in their files, and say nothing."""
         self.mixer()
