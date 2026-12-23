@@ -6,21 +6,23 @@ A rally co-driver for your BMW. He talks over your music about how you drive: la
 
 He knows nothing about the road ahead, so he only comments on what has just happened. **Never drive by what he says.**
 
-**This version is a car test.** Nothing has been checked in a car yet. It has to show three things:
+![The main screen with example values](docs/assets/main.png)
 
-1. Does the voice reach the car's speakers?
-2. Which readings does the car give, and are they right?
-3. Does it keep working while iDrive shows maps or music?
+*A picture of the screen with example values, not an in-car photo.*
 
-![The test's screen with example values](docs/assets/main.png)
+- **Quiet until I park** silences him for the rest of the drive. Only a very hot engine or oil still gets a warning. It is the one thing on the screen that works while you drive.
+- **Last drive** shows its time, firm corners, hardest corner, big stops and top revs.
+- **His words** are at the bottom of the screen while he talks.
+- **Talk about my driving**, in NBT Manager's settings for Crew Chief: normal, often, rarely, warnings only, or off. Warnings are cold oil, a hot engine, hot oil, low fuel and ice.
+- **Start with the car**, in the same place, has him on every drive. Without it he starts when you open Crew Chief.
 
-*A picture of the test's screen with example values, not an in-car photo.*
+**Nothing has been checked in a car yet:** not the sound, not the readings and their units, and not whether it goes on while iDrive shows maps or music. He uses the navigation voice, so check that your real navigation and phone calls stay clear before you rely on them. His warnings do not replace the car's own.
 
 - **[Do the test in the car](docs/car-test.md)** (10 minutes parked, then a normal drive)
 - [Everything he can say](assets/voice/lines.txt)
 - [Build it](docs/development.md)
 
-It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit. It needs NBT Manager on an NBT Evo head unit. The voice is a Scottish computer voice, standing in for a better one.
+It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit, and uninstalling Crew Chief deletes its log and the last drive. It needs NBT Manager on an NBT Evo head unit. The voice is a Scottish computer voice, standing in for a better one.
 
 [License: MPL-2.0](LICENSE) · [Notices](legal/README.md) · [Disclaimer](DISCLAIMER.md)
 

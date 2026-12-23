@@ -30,16 +30,17 @@ Reading take_reading(ReadingId id, const char* json);
 /* "184 F", "3.1 gal"; "Waiting" or "Not usable" without a number. */
 void reading_text(ReadingId id, const Reading& reading, char* out, size_t size);
 
-/* The oil was cold for a while in this run, and
- * has now reached 82 C (180 F). Said once, and again only after it was cold. */
+/* The oil was cold for a while in this run, and has now reached 82 C (180 F).
+ * Said once, and again only after it was cold. Not after a time without
+ * values: nobody saw it warm up then. */
 class OilWarm {
  public:
-  static const unsigned kColdMs = 10000;
-  OilWarm() : cold_since_(0), cold_(false), armed_(false) {}
+  static const unsigned kColdMs = 10000, kUnseenMs = 10000;
+  OilWarm() : seen_at_(0), cold_since_(0), cold_(false), armed_(false) {}
   bool sample(const Reading& oil, unsigned long long now);
 
  private:
-  unsigned long long cold_since_;
+  unsigned long long seen_at_, cold_since_;
   bool cold_, armed_;
 };
 

@@ -16,6 +16,7 @@ enum Cue {
   kOilWarm,
   kOilCold,  // high revs on cold oil
   kEngineHot,
+  kOilHot,
   kHighRevs,
   kLaunch,
   kPush,  // much faster all of a sudden, on the move

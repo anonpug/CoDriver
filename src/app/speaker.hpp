@@ -26,7 +26,7 @@ const char* spoken_text(Spoken how);
 class Speaker {
  public:
   Speaker()
-      : cue_(kRadioCheck), line_(), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
+      : cue_(kRadioCheck), line_(), index_(0), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
         last_(kNotYet) {
     for (int i = 0; i < kCueCount; ++i) turn_[i] = 0;
   }
@@ -37,6 +37,8 @@ class Speaker {
   bool busy() const { return state_ != kIdle; }
   Cue cue() const { return cue_; }
   const char* words() const { return line_.words; }
+  /* Which of the cue's lines words() is. */
+  size_t line() const { return index_; }
   Spoken last() const { return last_; }
 
  private:
@@ -48,6 +50,7 @@ class Speaker {
   VoiceLine line_;
   VoiceReader reader_;
   size_t turn_[kCueCount];
+  size_t index_;
   size_t sent_;
   uint64_t started_, pumped_, waiting_since_;
   State state_;

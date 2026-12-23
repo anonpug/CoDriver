@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Crew Chief's car test. NBT Manager starts this program twice: once with the
+/* Crew Chief. NBT Manager starts this program twice: once with the
  * screen (here) and once as the background service (app/service.cpp). */
 #include <stdio.h>
 #include <string.h>
@@ -27,34 +27,48 @@ using nbt::app::monotonic_ms;
 
 const uint64_t kLaterMs = 30000;
 const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
+const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
 /* Whether the background is there: it answers a request. */
 class Background {
  public:
   explicit Background(const Link& link)
-      : link_(link), asked_(0), started_(0), silent_(false), there_(false), speak_at_(0) {}
-  void ask(uint64_t now, uint64_t speak_at) {
-    const Pair wish = {now, speak_at};
-    if (!link_.put("request", wish)) log_info("the request could not be written");
-    if (speak_at) speak_at_ = speak_at;
+      : link_(link), asked_(0), started_(0), silent_(false), there_(false), quiet_(false), speak_at_(0), words_("") {}
+  void ask(uint64_t now, Wish wish, uint64_t when) {
+    const Pair request = {now, when, static_cast<unsigned>(wish)};
+    if (!link_.put("request", request)) log_info("the request could not be written");
+    if (wish == kWishTalk) speak_at_ = when;
     asked_ = now;
   }
   void look(uint64_t now) {
     if (speak_at_ && now >= speak_at_) speak_at_ = 0;
-    if (!asked_ || now - asked_ >= kAskEveryMs) ask(now, 0);
+    if (!asked_ || now - asked_ >= kAskEveryMs) ask(now, kWishAnswer, 0);
     Pair reply;
     if (link_.get("answer", &reply) && reply.id == asked_) {
       there_ = true;
       silent_ = false;
       started_ = reply.value;
+      quiet_ = reply.extra != 0;
     } else if (now - asked_ >= kAnswerWithinMs) {
-      there_ = false;
+      there_ = quiet_ = false;
       silent_ = true;
     }
+    // What it says, for as long as that takes.
+    words_ = "";
+    Pair said;
+    if (!link_.get("words", &said) || said.id > now || said.value >= kCueCount) return;
+    const VoiceCue lines = voice(static_cast<Cue>(said.value));
+    if (said.extra >= lines.count) return;
+    const VoiceLine& line = lines.lines[said.extra];
+    if (now - said.id < line.count * 1000ull / kVoiceRate + kLateMs) words_ = line.words;
   }
+  bool there() const { return there_; }
+  bool quiet() const { return quiet_; }
+  const char* words() const { return words_; }
   void show(uint64_t now, Shown* s) const {
     s->service = there_;
     s->asked_service = silent_;
+    s->quiet = quiet_;
     s->service_minutes = there_ && now > started_ ? static_cast<unsigned>((now - started_) / 60000) : 0;
     s->seconds_left = speak_at_ > now ? static_cast<int>((speak_at_ - now + 999) / 1000) : -1;
   }
@@ -62,17 +76,20 @@ class Background {
  private:
   const Link& link_;
   uint64_t asked_, started_;
-  bool silent_, there_;
+  bool silent_, there_, quiet_;
   uint64_t speak_at_;
+  const char* words_;
 };
 
 class Screen {
  public:
   Screen(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, Car& car, const Link& link)
       : lifecycle_(lifecycle), window_(window), car_(car), link_(link), background_(link),
-        in_journal_(false), next_cue_(kStart), journal_at_(0) {}
+        view_(kMain), next_cue_(kStart), journal_at_(0), drive_at_(0), has_drive_(false) {}
   void fill(uint64_t now) {
-    if (in_journal_) {
+    if (view_ != kMain && moving(now)) view_ = kMain;  // reading is for parked cars
+    if (view_ == kDrive) return fill_drive(drive_, drive_rows_, drive_page_);
+    if (view_ == kJournal) {
       if (!journal_at_ || now - journal_at_ >= 1000) {
         journal_at_ = now;
         (void)link_.tail(journal_, sizeof(journal_));
@@ -81,7 +98,20 @@ class Screen {
       if (journal_page_.focus >= journal_page_.slots()) journal_page_.focus = 0;
       return;
     }
-    Shown s = {&car_, speaker_.busy(), speaker_.cue(), speaker_.last(), -1, false, false, 0};
+    if (!drive_at_ || now - drive_at_ >= 2000) {
+      drive_at_ = now;
+      has_drive_ = link_.get_drive(&drive_);
+    }
+    Shown s;
+    memset(&s, 0, sizeof(s));
+    s.car = &car_;
+    s.talking = speaker_.busy();
+    s.cue = speaker_.cue();
+    s.spoken = speaker_.last();
+    s.moving = moving(now);
+    s.awake = car_.awake(now);
+    s.words = speaker_.busy() ? speaker_.words() : background_.words();
+    s.drive = has_drive_ ? &drive_ : NULL;
     background_.show(now, &s);
     fill_main(s, rows_, main_page_);
   }
@@ -89,7 +119,10 @@ class Screen {
   void run();
 
  private:
-  nbt::ui::Page& page() { return in_journal_ ? journal_page_ : main_page_; }
+  enum View { kMain, kDrive, kJournal };
+  nbt::ui::Page& page() { return view_ == kJournal ? journal_page_ : view_ == kDrive ? drive_page_ : main_page_; }
+  /* Without a speed from the car nobody knows: then the hint has to do. */
+  bool moving(uint64_t now) const { return car_.awake(now) && car_.reading(kSpeed).known && car_.reading(kSpeed).raw > 5; }
   void choose(size_t row, uint64_t now);
 
   nbt::app::Lifecycle& lifecycle_;
@@ -98,26 +131,37 @@ class Screen {
   const Link& link_;
   Background background_;
   Speaker speaker_;
-  bool in_journal_;
+  View view_;
   int next_cue_;
-  uint64_t journal_at_;
+  uint64_t journal_at_, drive_at_;
+  bool has_drive_;
+  DriveRecord drive_;
   char journal_[4096];
   nbt::ui::ItemList<kRowCount> rows_;
   nbt::ui::ItemList<kJournalRows> lines_;
-  nbt::ui::Page main_page_, journal_page_;
+  nbt::ui::ItemList<kDriveRows> drive_rows_;
+  nbt::ui::Page main_page_, journal_page_, drive_page_;
 };
 
 void Screen::choose(size_t row, uint64_t now) {
-  if (row == kRowTalk) {
+  if (row == kRowQuiet) {
+    if (background_.there()) background_.ask(now, background_.quiet() ? kWishNoQuiet : kWishQuiet, 0);
+  } else if (moving(now)) {
+    return;
+  } else if (row == kRowDrive) {
+    if (!has_drive_) return;
+    view_ = kDrive;
+    drive_page_.focus = 0;
+  } else if (row == kRowTalk) {
     (void)speaker_.say(kRadioCheck, now);
   } else if (row == kRowChat) {
     // Round the cues, so that every line is heard in the end.
     if (speaker_.say(static_cast<Cue>(next_cue_), now) && ++next_cue_ == kCueCount) next_cue_ = kStart;
   } else if (row == kRowLater) {
     link_.note("Asked the background to talk in 30 s");
-    background_.ask(now, now + kLaterMs);
+    background_.ask(now, kWishTalk, now + kLaterMs);
   } else if (row == kRowJournal) {
-    in_journal_ = true;
+    view_ = kJournal;
     journal_at_ = 0;
     journal_page_.focus = 0;
   }
@@ -135,8 +179,8 @@ void Screen::run() {
         log_info("BACK held: closing");
         lifecycle_.request_stop();
       } else if (action.kind == nbt::ui::Action::kBack) {
-        in_journal_ = false;
-      } else if (action.kind == nbt::ui::Action::kChoose && !in_journal_) {
+        view_ = kMain;
+      } else if (action.kind == nbt::ui::Action::kChoose && view_ == kMain) {
         choose(action.index, now);
       }
       fill(now);
@@ -148,7 +192,7 @@ void Screen::run() {
       log_info("%s", line);
     }
     bool changed = false;
-    lifecycle_.tick(now, "Car test", &changed);
+    lifecycle_.tick(now, "Ready", &changed);
     if (changed) apply_settings(lifecycle_);
     (void)lifecycle_.consume_show_requested();
     fill(now);
@@ -191,7 +235,7 @@ int main(int argc, char** argv) {
   crew::Link link;
   if (!lifecycle.is_check_mode()) {  // a health check leaves the folder and the car alone
     nbt::app::log_info("car data %s", car.start() ? "available" : "not granted");
-    if (!link.open(lifecycle.data_dir())) nbt::app::log_info("no data folder");
+    if (!link.open(lifecycle.data_dir(), !lifecycle.is_service())) nbt::app::log_info("no data folder");
   }
   if (lifecycle.is_service()) return crew::run_service(lifecycle, car, link);
   return crew::run_screen(lifecycle, car, link);

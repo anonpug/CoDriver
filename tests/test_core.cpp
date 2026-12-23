@@ -49,6 +49,8 @@ static void oil_warm() {
   CHECK(!warm.sample(oil(81.9), 40000) && warm.sample(oil(82), 41000));
   CHECK(!warm.sample(oil(95), 42000) && !warm.sample(oil(70), 43000) && !warm.sample(oil(82), 44000));
   CHECK(!warm.sample(oil(40), 50000) && !warm.sample(oil(40), 60000) && warm.sample(oil(83), 61000));
+  // Warm after a time nobody saw: not a word.
+  CHECK(!warm.sample(oil(20), 70000) && !warm.sample(oil(20), 81000) && !warm.sample(oil(90), 200000));
 }
 
 /* A drive: values go on until set again, looked at five times a second. */
@@ -195,7 +197,8 @@ static void driving() {
     d.set(kGear, 3);
     d.run(20);
     CHECK(d.said[kFinish] == 1 && d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
-    CHECK(trip.side_max == 3 && trip.side_min == 0);
+    CHECK(trip.side_max == 3 && trip.side_min == 0 && trip.corners == 0 && trip.stops == 0);
+    CHECK(trip.driving_ms > 330000 && trip.driving_ms < 345000);
     d.set(kGear, 5);
     d.to(40, 10);
     CHECK(d.said[kStart] == 2);
@@ -431,9 +434,9 @@ static void corner_cases() {
   {  // others talk too: a remark keeps its distance
     Drive d;
     d.rolling();
-    CHECK(d.codriver.quiet(d.now));
+    CHECK(d.codriver.has_room(d.now));
     d.codriver.spoke(d.now);
-    CHECK(!d.codriver.quiet(d.now));
+    CHECK(!d.codriver.has_room(d.now));
     d.set(kRevs, 6500);
     d.run(20);
     CHECK(d.total() == 1);
@@ -512,10 +515,165 @@ static void corner_cases() {
     d.rolling();
     Codriver::Trip trip;
     CHECK(!d.codriver.take_trip(&trip));
-    d.codriver.end_trip();
+    d.codriver.end_drive();
     CHECK(d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
-    d.codriver.end_trip();
+    d.codriver.end_drive();
     CHECK(!d.codriver.take_trip(&trip));
+  }
+  {  // the car slept and the first look after it is of the next drive: the last one's numbers stay
+    Drive d;
+    d.rolling();
+    d.set(kSide, 5);
+    d.run(2);
+    d.set(kSide, 0);
+    d.run(1);
+    d.now += 3600000;
+    d.set(kSide, 9);
+    d.run(1);
+    Codriver::Trip trip;
+    CHECK(d.codriver.take_trip(&trip) && trip.side_max == 5 && trip.corners == 1);
+  }
+  {  // short drives do not add up to a long one, and each has its own numbers
+    Drive d;
+    Codriver::Trip trip;
+    for (int i = 0; i < 4; ++i) {
+      d.set(kGear, 5);
+      d.set(kSide, 0);
+      d.to(40, 10);
+      d.set(kSide, i);
+      d.run(80);
+      d.to(0, 8);
+      d.set(kGear, 3);
+      d.run(30);
+      CHECK(!d.codriver.take_trip(&trip));  // a moment in Park is no end yet
+      d.run(40);
+      CHECK(d.codriver.take_trip(&trip) && trip.side_max == i && trip.driving_ms < 110000);
+    }
+    CHECK(d.said[kStart] == 4 && d.said[kFinish] == 0);
+  }
+  {  // the engine goes off in Park after a short drive, and with it the values
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(20);
+    d.now += 120000;
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2);
+  }
+  {  // with talking off nothing is said, and a hot engine does not hide the drive
+    Drive d;
+    d.codriver.set_talk(kTalkOff);
+    d.set(kEngine, 125);
+    d.to(60, 10);
+    d.run(300);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(1);
+    Codriver::Trip trip;
+    CHECK(d.total() == 0 && d.codriver.take_trip(&trip));
+  }
+  {  // what did not reach the speakers is said again, after a minute's rest
+    Drive d;
+    d.set(kFuel, 5);
+    d.set(kEngine, 125);
+    d.run(6);
+    CHECK(d.said[kEngineHot] == 1);
+    d.codriver.failed(kEngineHot, d.now);
+    d.run(58);
+    CHECK(d.total() == 1);
+    d.run(4);
+    CHECK(d.said[kEngineHot] == 2);
+    d.set(kEngine, 90);
+    d.to(60, 12);
+    d.run(60);
+    CHECK(d.said[kLowFuel] == 1);
+    d.codriver.failed(kLowFuel, d.now);
+    d.run(90);
+    CHECK(d.said[kLowFuel] == 2);
+  }
+}
+
+/* The setting "warnings", and quiet until Park. */
+static void restraint() {
+  {  // only what the car needs him to say
+    Drive d;
+    d.codriver.set_talk(talk_from("warnings"));
+    d.set(kOutside, 38);
+    d.set(kFuel, 30);
+    d.to(60, 3);
+    d.run(120);
+    d.set(kSide, 5);
+    d.run(2);
+    d.set(kSide, 0);
+    d.run(400);
+    d.set(kRevs, 6500);
+    d.run(30);
+    CHECK(d.total() == 0);
+    d.set(kFuel, 5);
+    d.run(30);
+    CHECK(d.said[kLowFuel] == 1);
+    d.set(kOil, 135);
+    d.run(10);
+    CHECK(d.said[kOilHot] == 1);
+    d.set(kEngine, 125);
+    d.run(10);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kOil, 30);
+    d.run(10);
+    CHECK(d.said[kOilCold] == 1 && d.total() == 4);
+    CHECK(!d.codriver.wanted(kOilWarm) && !d.codriver.wanted(kFinish) && d.codriver.wanted(kFreezing));
+  }
+  {  // hot oil: not for a moment, and again after five minutes
+    Drive d;
+    d.rolling();
+    d.set(kOil, 131);
+    d.run(4);
+    d.set(kOil, 129);
+    d.run(30);
+    CHECK(d.said[kOilHot] == 0);
+    d.set(kOil, 131);
+    d.run(200);
+    CHECK(d.said[kOilHot] == 1);
+    d.run(200);
+    CHECK(d.said[kOilHot] == 2);
+  }
+  {  // quiet to the end of the drive, the last words too; the next one is as always
+    Drive d;
+    d.rolling();
+    d.codriver.set_quiet(true);
+    d.set(kFuel, 5);
+    d.run(400);
+    CHECK(d.total() == 1);
+    d.set(kEngine, 125);
+    d.run(10);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kEngine, 90);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(20);
+    CHECK(!d.codriver.quiet() && d.total() == 2);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2);
+  }
+  {  // asked for before setting off: for the drive that follows, not for tomorrow's
+    Drive d;
+    d.set(kGear, 3);
+    d.codriver.set_quiet(true);
+    d.run(300);
+    CHECK(d.codriver.quiet());
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.total() == 0);
+    Drive e;
+    e.set(kGear, 3);
+    e.run(1);
+    e.codriver.set_quiet(true);
+    e.now += 8 * 3600000ull;
+    e.run(1);
+    CHECK(!e.codriver.quiet());
   }
 }
 
@@ -591,12 +749,16 @@ static void link_files() {
   char dir[] = "/tmp/crewchief-XXXXXX";
   CHECK(mkdtemp(dir));
   Link link;
-  Pair p = {0, 0};
+  Pair p = {0, 0, 0};
   CHECK(!link.put("request", p) && !link.get("request", &p));  // not open
-  CHECK(!link.open("relative") && link.open(dir));
+  CHECK(!link.open("relative", false) && link.open(dir, false));
   CHECK(!link.get("request", &p));
-  const Pair wish = {123456789012ull, 5};
-  CHECK(link.put("request", wish) && link.get("request", &p) && p.id == wish.id && p.value == 5);
+  const Pair wish = {123456789012ull, 5, 2};
+  CHECK(link.put("request", wish) && link.get("request", &p) && p.id == wish.id && p.value == 5 && p.extra == 2);
+  DriveRecord drive = {23, 6, 2, 451, 5200}, back;
+  CHECK(!link.get_drive(&back) && link.put_drive(drive) && link.get_drive(&back));
+  CHECK(back.minutes == 23 && back.corners == 6 && back.stops == 2 && back.side == 451 && back.revs == 5200);
+  CHECK(system((std::string("printf 'drive1 23 6 2 45' >") + dir + "/drive").c_str()) == 0 && !link.get_drive(&back));
   char tail[64];
   CHECK(link.tail(tail, sizeof(tail)) == 0);
   link.note("first");
@@ -611,6 +773,24 @@ static void link_files() {
   CHECK(ftell(f) >= static_cast<long>(Link::kJournalMax) / 2 - 256);  // the newer half stays
   fclose(f);
   link.note(std::string(1000, 'x').c_str());
+  {  // the screen writes a journal of its own; both are read as one, by time
+    Link screen;
+    CHECK(system((std::string("cd ") + dir + " && printf '100 a\\n300 c\\n' >journal && printf '200 b\\n400 d\\n' "
+                  ">journal-screen").c_str()) == 0);
+    CHECK(screen.open(dir, true));
+    char all[128];
+    CHECK(screen.tail(all, sizeof(all)) == 24 && !strcmp(all, "100 a\n200 b\n300 c\n400 d\n"));
+    screen.note("e");
+    CHECK(system((std::string("grep -q e ") + dir + "/journal-screen && ! grep -q e " + dir + "/journal").c_str()) == 0);
+  }
+  {  // a full journal that cannot be made smaller stays as it is
+    const std::string d(dir);
+    CHECK(system(("yes '1 full' | head -c 33000 >" + d + "/journal && mkdir " + d + "/journal.next").c_str()) == 0);
+    link.note("no room");
+    CHECK(system(("test $(stat -c %s " + d + "/journal) = 33000 && rmdir " + d + "/journal.next").c_str()) == 0);
+    link.note("room");
+    CHECK(system(("test $(stat -c %s " + d + "/journal) -lt 17000 && tail -1 " + d + "/journal | grep -q room").c_str()) == 0);
+  }
   CHECK(system((std::string("rm -rf ") + dir).c_str()) == 0);
 }
 
@@ -620,6 +800,7 @@ int main() {
   driving();
   more_driving();
   corner_cases();
+  restraint();
   nonsense();
   garbage();
   voices();

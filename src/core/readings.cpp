@@ -79,6 +79,8 @@ bool OilWarm::sample(const Reading& oil, unsigned long long now) {
     cold_ = false;  // a gap: count the cold time anew
     return false;
   }
+  if (seen_at_ && now - seen_at_ > kUnseenMs) cold_ = armed_ = false;
+  seen_at_ = now;
   if (oil.raw < 65) {
     if (!cold_) cold_since_ = now;
     cold_ = true;

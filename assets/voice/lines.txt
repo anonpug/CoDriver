@@ -8,7 +8,7 @@ start_1|Belts on? Notes open? Off we go.
 start_2|Three, two, one. And we're rolling.
 start_3|Right. You do the pedals, I'll do the talking.
 start_4|Helmet on. Sandwiches packed. Let's go.
-start_5|New stage. Try to impress me.
+start_5|New stage. I brought snacks this time.
 morning_start_1|Morning! No coffee for me, I've seen you drive.
 morning_start_2|Early stage today. My eyes are open. Are yours?
 morning_start_3|Good morning. Gently, please. I've just had breakfast.
@@ -17,15 +17,17 @@ night_start_2|It's dark out there. I'll be the brave one.
 night_start_3|Night stage. Watch out for deer. They never read the notes.
 
 # The oil and the engine
-oil_warm_1|Oil's warm. Right then. The car's ready. Are you?
-oil_warm_2|Oil's up to temperature. You can stop driving like my gran.
+oil_warm_1|Oil's warm. Right then. That's one of us warmed up.
+oil_warm_2|Oil's up to temperature. It took its time, like my gran.
 oil_warm_3|Oil's warm. The engine says thank you for waiting.
 oil_cold_1|Easy! The oil's still cold.
 oil_cold_2|Cold oil and big revs. What did this engine ever do to you?
 oil_cold_3|Patience! Let the oil wake up first.
 engine_hot_1|This one's no joke. The engine looks hot. Ease off and check your gauges.
+oil_hot_1|No joke now. The oil's getting hot. Take it easy for a few miles.
+oil_hot_2|The oil is hot. Ease off, and let it cool down.
 high_revs_1|Oh, listen to that. Better than the radio.
-high_revs_2|That's the good noise. That's why we do this.
+high_revs_2|That was loud. The sheep are looking at us.
 high_revs_3|She's singing! I nearly joined in.
 
 # Speed changes
@@ -39,7 +41,7 @@ push_2|Are we late for something?
 push_3|There go my notes. Out the window.
 brake_1|Whoa! Big stop. I've just swallowed my pace notes.
 brake_2|Well, the brakes work. Good to know.
-brake_3|Caution! Eyes up. Look further ahead.
+brake_3|Easy! I've only got the one neck.
 brake_4|I've left a face print on the windscreen.
 brake_5|My foot was braking too. It didn't help.
 
@@ -53,7 +55,7 @@ big_corner_1|Steady! My helmet's stuck to the window.
 big_corner_2|That was a lot of corner. Breathe.
 big_corner_3|Careful! I'd quite like to finish this stage.
 big_corner_4|I saw my whole life there. Some of it was good.
-twisty_1|Now that is what I call a road. Well driven.
+twisty_1|Now that was what I call a road. My notes are in knots.
 twisty_2|Left, right, left, right. I've lost my place in the notes.
 twisty_3|So many corners. I need a biscuit.
 
@@ -62,7 +64,7 @@ smooth_1|Smooth as butter. Are you feeling all right?
 smooth_2|Lovely and smooth. I might have a wee nap.
 smooth_3|Five calm minutes. Who are you, and what have you done with my driver?
 smooth_4|Beautifully smooth. My tea is still in the cup.
-cruise_1|Long straight. Nothing in my notes for miles.
+cruise_1|That was a long straight. I've run out of things to say.
 cruise_2|Straight on. And straight on. I trained for years for this.
 cruise_3|I spy, with my little eye, something beginning with R. It's road.
 traffic_1|Traffic. The slowest stage of the season.

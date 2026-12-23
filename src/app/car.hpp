@@ -13,7 +13,8 @@ namespace crew {
  * second. */
 class Car {
  public:
-  Car() : granted_(false), period_(1000), at_(0), slow_at_(0), hour_(-1) {
+  Car() : granted_(false), period_(1000), at_(0), slow_at_(0), news_at_(0), hour_(-1) {
+    memset(sequence_, 0, sizeof(sequence_));
     memset(readings_, 0, sizeof(readings_));
     memset(text_, 0, sizeof(text_));
   }
@@ -34,12 +35,18 @@ class Car {
     }
     for (int i = 0; i < kReadingCount; ++i) {
       if (!all && !changes_fast(i)) continue;
-      const bool there = data_.read(kReadings[i].property, text_[i], sizeof(text_[i]), NULL);
+      uint64_t sequence = 0;
+      const bool there = data_.read(kReadings[i].property, text_[i], sizeof(text_[i]), &sequence);
+      if (sequence != sequence_[i]) news_at_ = now;
+      sequence_[i] = sequence;
       if (!there) text_[i][0] = 0;
       readings_[i] = take_reading(static_cast<ReadingId>(i), there ? text_[i] : NULL);
     }
     return true;
   }
+  /* Whether any value is new. A running engine always has news; without any
+   * for this long the car sleeps, and its last values are only old. */
+  bool awake(uint64_t now) const { return news_at_ && now - news_at_ <= 30000; }
   /* The hour on the car's clock, -1 when it gives none. The head unit's own
    * clock may be in another time zone. */
   int hour() const { return hour_; }
@@ -53,7 +60,8 @@ class Car {
   nbt::app::CarData data_;
   bool granted_;
   unsigned period_;
-  uint64_t at_, slow_at_;
+  uint64_t at_, slow_at_, news_at_;
+  uint64_t sequence_[kReadingCount];
   int hour_;
   Reading readings_[kReadingCount];
   char text_[kReadingCount][201];

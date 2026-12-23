@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+# Changelog
+
+No version has been checked in a car yet.
+
+## 0.0.5
+
+- New: warnings only, a warning for hot oil, Last drive, Quiet until I park, and his words on the screen.
+- The test buttons do nothing while the car moves.
+- A drive ends in Park, also a short one, and its numbers can no longer be mixed with the next drive's.
+- When the car sleeps, its last values no longer count as new ones.
+- A sentence that did not reach the speakers is tried again after a minute.
+- The app and its background service each keep a log of their own, so that neither can damage the other's.
+- Seven lines reworded: none praises high revs, eggs you on or talks about the road ahead.
+
+## 0.0.4
+
+- Warnings wait for the line being said instead of getting lost, and work without a speed.
+- Time in Park is no longer time at the wheel, and nothing from before the car slept counts.
+- The greeting goes by the car's own clock.
+
+## 0.0.3
+
+- 83 lines for 26 kinds of moments.
+
+## 0.0.2
+
+- The rally co-driver.

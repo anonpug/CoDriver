@@ -193,9 +193,13 @@ class LaunchTest(unittest.TestCase):
         time.sleep(0.1)
         self.move()
 
+    def go(self, rows):
+        for _ in range(abs(rows)):
+            self.move(turn=1 if rows > 0 else -1)
+        time.sleep(0.3)
+
     def journal(self):
-        path = self.data / "journal"
-        return path.read_text() if path.exists() else ""
+        return "".join(p.read_text() for p in (self.data / "journal", self.data / "journal-screen") if p.exists())
 
     def until(self, what, seconds):
         end = time.monotonic() + seconds
@@ -213,6 +217,7 @@ class LaunchTest(unittest.TestCase):
     def test_the_screen_talks(self):
         self.mixer()
         app = self.screen()
+        self.go(2)
         self.push()
         app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.assertGreater(self.loudest(), 8000)
@@ -223,6 +228,7 @@ class LaunchTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_no_mixer_is_said_so(self):
         app = self.screen()
+        self.go(2)
         self.push()
         app.wait(r'Screen, No sound path: "Co-driver here', 5)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
@@ -233,9 +239,7 @@ class LaunchTest(unittest.TestCase):
         self.mixer()
         service, app = self.service(), self.screen()
         self.until(lambda: (self.data / "answer").exists(), 3)
-        self.move(turn=1)
-        self.move(turn=1)
-        time.sleep(0.3)
+        self.go(4)
         self.push()
         self.until(lambda: "Asked the background" in self.journal(), 3)
         time.sleep(0.5)
@@ -280,8 +284,8 @@ class LaunchTest(unittest.TestCase):
         service.wait(f"Mixed with music: {words('corner')}", 8)
         self.value("driving.speedActual", '{"speedActual":0}')
         self.value("driving.gear", '{"gear":3}')
-        self.until(lambda: "Drive: side -4.51 to 0.00" in self.journal(), 3)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+        self.assertIn("side -4.51 to ", self.journal())
 
     def test_a_paused_sentence_is_not_finished_later(self):
         self.mixer()
@@ -296,7 +300,51 @@ class LaunchTest(unittest.TestCase):
         service.wait(r'(Dropped|Mixed with music): "', 3)
         # Stopped on the road: what the drive showed is written down all the same.
         self.assertEqual(service.stop(), 0, service.seen[-20:])
-        self.assertIn("Drive: side", self.journal())
+        self.assertIn("Drive: 0 min", self.journal())
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_quiet_works_while_driving_and_nothing_else_does(self):
+        self.mixer()
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service, app = self.service(), self.screen()
+        self.until(lambda: (self.data / "answer").exists(), 3)
+        time.sleep(0.5)
+        self.push()
+        self.until(lambda: (self.data / "answer").read_text().endswith(" 1\n"), 3)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        time.sleep(1.5)
+        self.go(2)
+        self.push()  # "Talk now"
+        time.sleep(2)
+        self.assertEqual(self.loudest(), 0)
+        self.assertNotIn("music", self.journal())
+        self.go(-2)
+        self.push()
+        self.until(lambda: (self.data / "answer").read_text().endswith(" 0\n"), 3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_old_values_are_not_news(self):
+        """The car sleeps: its last values stay in their files, and say nothing."""
+        self.mixer()
+        self.temperatures(20, 20)
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.service()
+        time.sleep(34)
+        self.temperatures(125, 20)  # one more, and no other: awake for 30 s
+        service.wait(f"Mixed with music: {words('engine_hot')}", 15)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_a_missing_mixer_is_tried_again(self):
+        self.temperatures(125, 90)
+        service = self.service()
+        service.wait(f"No sound path: {words('engine_hot')}", 15)
+        self.mixer()
+        for _ in range(65):
+            self.temperatures(125 + _ % 2, 90)
+            time.sleep(1)
+        service.wait(f"Mixed with music: {words('engine_hot')}", 15)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     def test_talk_off_is_quiet(self):
         self.mixer()
@@ -312,7 +360,7 @@ class LaunchTest(unittest.TestCase):
     def test_an_old_request_is_not_said(self):
         self.mixer()
         # From before the head unit started: its clock began again, so the time can lie ahead.
-        (self.data / "request").write_text("5 %d\n" % (time.monotonic() * 1000 + 2500))
+        (self.data / "request").write_text("5 %d 1\n" % (time.monotonic() * 1000 + 2500))
         service = self.service()
         self.until(lambda: (self.data / "answer").exists(), 3)
         time.sleep(4)

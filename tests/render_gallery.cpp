@@ -2,6 +2,7 @@
 /* The test's pages as pictures: render_gallery <folder>. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "app/screen.hpp"
 #include "nbt/ui/motion.hpp"
@@ -40,11 +41,26 @@ int main(int argc, char** argv) {
   nbt::ui::Area changed;
   nbt::ui::ItemList<crew::kRowCount> rows;
   nbt::ui::Page page;
-  crew::Shown s = {&car, false, crew::kRadioCheck, crew::kAsNavigation, 24, false, true, 3};
+  const crew::DriveRecord drive = {23, 6, 2, 451, 5240};
+  crew::Shown s = {&car, false, crew::kRadioCheck, crew::kAsNavigation, 24, false, true, 3, false, false, true, "", &drive};
   crew::fill_main(s, rows, page);
   if (!renderer.render(page, frame, &changed) || !save(argv[1], "main", frame)) return 1;
   page.focus = crew::kRowJournal;
   if (!renderer.render(page, frame, &changed) || !save(argv[1], "readings", frame)) return 1;
+  // The longest line he has, while driving with quiet on.
+  s.quiet = s.moving = true;
+  for (int c = 0; c < crew::kCueCount; ++c)
+    for (size_t i = 0; i < crew::voice(static_cast<crew::Cue>(c)).count; ++i) {
+      const char* words = crew::voice(static_cast<crew::Cue>(c)).lines[i].words;
+      if (strlen(words) > strlen(s.words)) s.words = words;
+    }
+  page.focus = 0;
+  crew::fill_main(s, rows, page);
+  if (!renderer.render(page, frame, &changed) || !save(argv[1], "words", frame)) return 1;
+  nbt::ui::ItemList<crew::kDriveRows> numbers;
+  nbt::ui::Page last;
+  crew::fill_drive(drive, numbers, last);
+  if (!renderer.render(last, frame, &changed) || !save(argv[1], "drive", frame)) return 1;
   static nbt::ui::ItemList<crew::kJournalRows> lines;
   nbt::ui::Page journal;
   crew::fill_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"

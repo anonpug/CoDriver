@@ -25,6 +25,10 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
   using namespace nbt::ui;
   char value[64];
   rows.clear();
+  rows.add("Quiet until I park", kItemAction, !s.service ? "" : s.quiet ? "On" : "Off", s.quiet ? kItemOk : 0);
+  value[0] = 0;
+  if (s.drive) snprintf(value, sizeof(value), "%d min", s.drive->minutes);
+  rows.add("Last drive", kItemEntry, s.drive ? value : "None yet", s.drive ? kItemNav : 0);
   rows.add("Talk now", kItemAction, line_state(s, true), line_flags(s, true));
   rows.add("Hear its lines", kItemAction, line_state(s, false), line_flags(s, false));
   value[0] = 0;
@@ -37,9 +41,9 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
     else
       snprintf(value, sizeof(value), "Not allowed");
     rows.add(kReadings[i].name, kItemEntry, value,
-             r.known ? kItemOk : r.refused || !s.car->granted() ? kItemWarn : 0);
+             r.known ? (s.awake ? kItemOk : 0) : r.refused || !s.car->granted() ? kItemWarn : 0);
     char said[64] = "";
-    if (r.known) snprintf(said, sizeof(said), "Car says %.1f", r.raw);
+    if (r.known) snprintf(said, sizeof(said), "Car says %.1f%s", r.raw, s.awake ? "" : " (not changing)");
     if (r.refused) snprintf(said, sizeof(said), "Car says %.40s", s.car->text(i));
     rows.set_detail(static_cast<size_t>(kRowReadings + i), said);
   }
@@ -50,11 +54,33 @@ void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page
   rows.add("Background", kItemEntry, value, s.service ? kItemOk : s.asked_service ? kItemWarn : 0);
   rows.add("What happened", kItemEntry, "", kItemNav);
 
-  page.title = "Crew Chief: car test";
+  page.title = "Crew Chief";
   page.items = &rows;
   page.detail_x = 210;
-  page.hint = "Use this page while parked. Hold BACK to close.";
+  page.hint = s.words[0] ? s.words
+              : s.moving ? "While you drive, only Quiet works here."
+                         : "Use this page while parked. Hold BACK to close.";
   page.depth = 0;
+}
+
+void fill_drive(const DriveRecord& d, nbt::ui::ItemList<kDriveRows>& rows, nbt::ui::Page& page) {
+  const char* const unknown = "The car didn't say";
+  char value[32];
+  rows.clear();
+  snprintf(value, sizeof(value), "%d min", d.minutes);
+  rows.add("Time", nbt::ui::kItemEntry, value);
+  snprintf(value, sizeof(value), "%d", d.corners);
+  rows.add("Firm corners", nbt::ui::kItemEntry, d.corners < 0 ? unknown : value);
+  snprintf(value, sizeof(value), "%.2f g", d.side / 980.665);
+  rows.add("Hardest corner", nbt::ui::kItemEntry, d.side < 0 ? unknown : value);
+  snprintf(value, sizeof(value), "%d", d.stops);
+  rows.add("Big stops", nbt::ui::kItemEntry, value);
+  snprintf(value, sizeof(value), "%d rpm", d.revs);
+  rows.add("Top revs", nbt::ui::kItemEntry, d.revs < 0 ? unknown : value);
+  page.title = "Last drive";
+  page.items = &rows;
+  page.hint = "As the car's sensors tell it. BACK returns.";
+  page.depth = 1;
 }
 
 void fill_journal(const char* text, nbt::ui::ItemList<kJournalRows>& rows, nbt::ui::Page& page) {

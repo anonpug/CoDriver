@@ -37,7 +37,8 @@ bool Speaker::say(Cue cue, uint64_t now) {
   // The first of a run is any of them, or each drive would begin the same.
   if (!turn_[cue]) turn_[cue] = 1 + static_cast<size_t>(now / 7 % lines.count);
   cue_ = cue;
-  line_ = lines.lines[turn_[cue] - 1];
+  index_ = turn_[cue] - 1;
+  line_ = lines.lines[index_];
   reader_.start(line_);
   turn_[cue] = turn_[cue] % lines.count + 1;
   sent_ = 0;

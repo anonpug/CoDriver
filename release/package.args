@@ -17,7 +17,7 @@ status,live-settings,touch,car-data,service
 --bridge-cds
 engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,driving.mode,driving.DSCActive,vehicle.time
 --setting
-talk|Talk about my driving|normal|normal,often,rarely,off
+talk|Talk about my driving|normal|normal,often,rarely,warnings,off
 --setting
 debug_log|Debug log|off|off,on
 --property
@@ -28,10 +28,10 @@ Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 A rally co-driver with opinions about your launches, braking, corners, traffic and cold oil.
 --text=
 --text
-It is meant to keep talking while maps or music are on the screen. This version finds out whether your car lets it.
+It is meant to keep talking while maps or music are on the screen. Turn on Start with the car to have it on every drive.
 --text=
 --text
-Nothing here has been checked in a car yet. It knows nothing about the road ahead: never drive by what it says.
+Not checked in a car yet. It knows nothing about the road ahead: never drive by what it says.
 --icon
 release/icon.png
 --name
