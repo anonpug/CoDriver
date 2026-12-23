@@ -70,13 +70,26 @@ host: $(HOST_APP)
 
 # --- Tests: the core's, the SDK's mixer as a stand-in for the car's, the
 # pictures of the screens, then the program started as NBT Manager does. ---
+# The pinned SDK's mixer now and then ends a prompt "in the mix" halfway: it
+# reads the clock before it takes the lock, and a sound taken in between makes
+# "now - taken_ms_" wrap around. The tests' mixer has that line corrected; the
+# car's is NBT Manager's own.
+MIXER_FIX := $(BUILD_DIR)/gen/audio_voice.cpp
+$(MIXER_FIX): $(NBT_SDK_ROOT)/src/audio_voice.cpp Makefile
+	@mkdir -p $(dir $@)
+	@grep -q '!empty && now - taken_ms_ >=' $< || { echo "The SDK's mixer has changed: is MIXER_FIX still needed?"; exit 1; }
+	sed 's/!empty && now - taken_ms_ >=/!empty \&\& now > taken_ms_ \&\& now - taken_ms_ >=/' $< >$@
+$(call objs,host,$(MIXER_FIX)) $(call objs,asan,$(MIXER_FIX)): APP_INC += -I$(NBT_SDK_ROOT)/src
+$(BUILD_DIR)/tests/host/mixer: $(call objs,host,$(MIXER_FIX))
+$(BUILD_DIR)/tests/asan/mixer: $(call objs,asan,$(MIXER_FIX))
+
 TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/screen.cpp $(VOICE_SRC)
 $(addprefix $(BUILD_DIR)/tests/host/,$(TOOLS)): $(BUILD_DIR)/tests/host/%: $(OBJ_DIR)/host/tests/%.o $(call objs,host,$(TOOL_SRC)) $(NBT_SDK_UI_HOST_LIBS)
 	@mkdir -p $(dir $@)
-	$(CXX) $^ $(NBT_SDK_HOST_LDLIBS) -o $@
+	$(CXX) $(filter %.o,$^) $(filter %.a,$^) $(NBT_SDK_HOST_LDLIBS) -o $@
 $(addprefix $(BUILD_DIR)/tests/asan/,$(TOOLS)): $(BUILD_DIR)/tests/asan/%: $(OBJ_DIR)/asan/tests/%.o $(call objs,asan,$(TOOL_SRC)) $(NBT_SDK_UI_ASAN_LIBS)
 	@mkdir -p $(dir $@)
-	$(CXX) $(ASAN_FLAGS) $^ $(NBT_SDK_HOST_LDLIBS) -o $@
+	$(CXX) $(ASAN_FLAGS) $(filter %.o,$^) $(filter %.a,$^) $(NBT_SDK_HOST_LDLIBS) -o $@
 
 run_tests = $(BUILD_DIR)/tests/$(1)/test_core && NBT_CREWCHIEF_APP=$(abspath $(2)) \
 	NBT_CREWCHIEF_MIXER=$(abspath $(BUILD_DIR)/tests/$(1)/mixer) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) \
