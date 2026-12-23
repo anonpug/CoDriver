@@ -51,4 +51,26 @@ size_t VoiceReader::read(int16_t* out, size_t max) {
   return n;
 }
 
+void voice_wave(const VoiceLine& line, uint8_t* out, size_t count) {
+  VoiceReader reader;
+  reader.start(line);
+  for (size_t i = 0; i < count; ++i) out[i] = 0;
+  if (!line.count || !count) return;
+  int16_t pcm[512];
+  size_t at = 0, part = 0;
+  uint64_t sum = 0;
+  unsigned loud[256] = {0}, most = 1;
+  if (count > 256) return;
+  for (size_t n; (n = reader.read(pcm, 512)) > 0;)
+    for (size_t i = 0; i < n; ++i, ++at) {
+      const size_t now = at * count / line.count;
+      if (now != part) sum = 0, part = now;
+      sum += static_cast<unsigned>(pcm[i] < 0 ? -pcm[i] : pcm[i]);
+      if (part < count) loud[part] = static_cast<unsigned>(sum / (line.count / count + 1));
+    }
+  for (size_t i = 0; i < count; ++i)
+    if (loud[i] > most) most = loud[i];
+  for (size_t i = 0; i < count; ++i) out[i] = static_cast<uint8_t>(loud[i] * 255 / most);
+}
+
 }  // namespace crew

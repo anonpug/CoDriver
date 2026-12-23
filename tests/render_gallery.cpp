@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "app/paint.hpp"
 #include "app/screen.hpp"
 #include "nbt/ui/motion.hpp"
 #include "nbt/ui/renderer.hpp"
@@ -24,6 +25,12 @@ static bool save(const char* dir, const char* name, const nbt::ui::Frame& f) {
   return !fclose(out);
 }
 
+static int cuts = 0;
+static void report_cut(const char* text) {
+  ++cuts;
+  fprintf(stderr, "too long: %s\n", text);
+}
+
 int main(int argc, char** argv) {
   if (argc != 2) return 2;
   nbt::ui::set_motion(false);
@@ -37,36 +44,71 @@ int main(int argc, char** argv) {
   frame.width = 1280;
   frame.height = 480;
   frame.stride = 1280 * 4;
+  static crew::View view;
+  crew::Painter painter;
+  painter.cut = &report_cut;
   nbt::ui::PageRenderer renderer;
-  nbt::ui::Area changed;
-  nbt::ui::ItemList<crew::kRowCount> rows;
   nbt::ui::Page page;
+  nbt::ui::Area changed;
+#define PICTURE(name)                                                                        \
+  do {                                                                                       \
+    painter.show(view, page);                                                                \
+    if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1;    \
+  } while (0)
+
   const crew::DriveRecord drive = {23, 6, 2, 451, 5240};
-  crew::Shown s = {&car, false, crew::kRadioCheck, crew::kAsNavigation, 24, false, true, 3, false, crew::kCueCount, true, "", &drive};
-  crew::fill_main(s, rows, page);
-  if (!renderer.render(page, frame, &changed) || !save(argv[1], "main", frame)) return 1;
-  page.focus = crew::kRowJournal;
-  if (!renderer.render(page, frame, &changed) || !save(argv[1], "readings", frame)) return 1;
-  // The longest line he has, while driving with quiet on.
+  crew::Shown s;
+  memset(&s, 0, sizeof(s));
+  s.car = &car;
+  s.now = 1000000;
+  s.talk = crew::kTalkNormal;
+  s.seconds_left = -1;
+  s.service = s.awake = true;
+  s.service_minutes = 23;
+  s.waiting = crew::kCueCount;
+  crew::view_home(s, crew::kHomeHear, &view);  // no drive, and nothing said
+  PICTURE("ready");
+  s.service = false, s.asked_service = true;
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("off");
+  s.service = true;
+  s.drive = &drive;
+  // In the middle of a sentence.
+  s.said.line = crew::voice(crew::kCorner).lines[0];
+  s.said.at = s.now - 300 - s.said.line.count * 600ull / crew::kVoiceRate;
+  s.said.now = true;
+  crew::voice_wave(s.said.line, s.said.wave, crew::kWaveBars);
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("main");
+  // Every line fits, and the longest has its picture.
+  s.said.now = false;
   s.quiet = true;
+  s.said.at = s.now - 125000;
   for (int c = 0; c < crew::kCueCount; ++c)
     for (size_t i = 0; i < crew::voice(static_cast<crew::Cue>(c)).count; ++i) {
-      const char* words = crew::voice(static_cast<crew::Cue>(c)).lines[i].words;
-      if (strlen(words) > strlen(s.words)) s.words = words;
+      const crew::VoiceLine& line = crew::voice(static_cast<crew::Cue>(c)).lines[i];
+      if (strlen(line.words) <= strlen(s.said.line.words)) continue;
+      s.said.line = line;
+      crew::voice_wave(line, s.said.wave, crew::kWaveBars);
     }
-  page.focus = 0;
-  crew::fill_main(s, rows, page);
-  if (!renderer.render(page, frame, &changed) || !save(argv[1], "words", frame)) return 1;
-  nbt::ui::ItemList<crew::kDriveRows> numbers;
-  nbt::ui::Page last;
-  crew::fill_drive(drive, numbers, last);
-  if (!renderer.render(last, frame, &changed) || !save(argv[1], "drive", frame)) return 1;
-  static nbt::ui::ItemList<crew::kJournalRows> lines;
-  nbt::ui::Page journal;
-  crew::fill_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("words");
+  s.spoken = crew::kAsNavigation;
+  s.seconds_left = 24;
+  crew::view_test(s, crew::kTestLater, &view);
+  PICTURE("test");
+  crew::view_drive(drive, &view);
+  PICTURE("drive");
+  const crew::DriveRecord silent = {3, -1, 0, -1, -1};
+  crew::view_drive(silent, &view);
+  PICTURE("drive-silent");
+  static crew::Journal journal;
+  crew::read_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"
                      "1798000610 Oil 183 \xC2\xB0" "F (car says 84.0)\n"
-                     "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", lines, journal);
-  if (lines.count() != 4) return 1;
-  if (!renderer.render(journal, frame, &changed) || !save(argv[1], "journal", frame)) return 1;
-  return 0;
+                     "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", &journal);
+  if (journal.count != 4) return 1;
+  crew::view_journal(journal, 1, &view);
+  PICTURE("journal");
+  if (cuts) fprintf(stderr, "%d texts are too long for their place\n", cuts);
+  return cuts != 0;
 }

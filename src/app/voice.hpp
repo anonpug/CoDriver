@@ -38,6 +38,9 @@ class VoiceReader {
   unsigned in_block_;  // samples read of this block
 };
 
+/* How loud the line is over its length, in `count` parts: the loudest is 255. */
+void voice_wave(const VoiceLine& line, uint8_t* out, size_t count);
+
 }  // namespace crew
 
 #endif

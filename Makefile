@@ -33,7 +33,7 @@ stamp = $(OBJ_DIR)/$(1).stamp
 CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp
 VOICE_SRC := $(BUILD_DIR)/gen/voice.cpp
 VOICE := assets/voice/lines.txt $(wildcard assets/voice/*.wav)
-APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/screen.cpp src/main.cpp $(VOICE_SRC)
+APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/screen.cpp src/app/paint.cpp src/main.cpp $(VOICE_SRC)
 
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 WARN := -std=c++11 -O2 -Wall -Wextra -Werror -Wno-format-truncation -fno-exceptions -fno-rtti
@@ -83,7 +83,7 @@ $(call objs,host,$(MIXER_FIX)) $(call objs,asan,$(MIXER_FIX)): APP_INC += -I$(NB
 $(BUILD_DIR)/tests/host/mixer: $(call objs,host,$(MIXER_FIX))
 $(BUILD_DIR)/tests/asan/mixer: $(call objs,asan,$(MIXER_FIX))
 
-TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/screen.cpp $(VOICE_SRC)
+TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/screen.cpp src/app/paint.cpp $(VOICE_SRC)
 $(addprefix $(BUILD_DIR)/tests/host/,$(TOOLS)): $(BUILD_DIR)/tests/host/%: $(OBJ_DIR)/host/tests/%.o $(call objs,host,$(TOOL_SRC)) $(NBT_SDK_UI_HOST_LIBS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(filter %.o,$^) $(filter %.a,$^) $(NBT_SDK_HOST_LDLIBS) -o $@
@@ -103,6 +103,7 @@ test-asan: $(ASAN_APP) $(addprefix $(BUILD_DIR)/tests/asan/,$(TOOLS))
 gallery: $(BUILD_DIR)/tests/host/render_gallery
 	@mkdir -p $(BUILD_DIR)/gallery/car
 	@echo '1 {"temperature":{"engine":93,"oil":84}}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-engine.temperature
+	@echo '1 {"temperatureExterior":4}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-sensors.temperatureExterior
 	@echo '1 {"fuel":{"range":120,"reserve":0,"tanklevel":12}}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-sensors.fuel
 	NBT_CDS_DIR=$(abspath $(BUILD_DIR))/gallery/car $< $(BUILD_DIR)/gallery
 	$(PYTHON) tools/ppm_to_png.py $(BUILD_DIR)/gallery

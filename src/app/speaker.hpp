@@ -44,6 +44,8 @@ class Speaker {
   bool other_busy(uint64_t now) const;
   Cue cue() const { return cue_; }
   const char* words() const { return line_.words; }
+  const VoiceLine& line() const { return line_; }
+  uint64_t started() const { return started_; }
   Spoken last() const { return last_; }
 
  private:

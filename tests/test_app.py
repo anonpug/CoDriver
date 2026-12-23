@@ -194,6 +194,18 @@ class LaunchTest(unittest.TestCase):
         time.sleep(0.1)
         self.move()
 
+    def back(self):
+        self.move(BACK)
+        time.sleep(0.1)
+        self.move()
+        time.sleep(0.3)
+
+    def car_test(self):
+        """From the first button of the home page to the first of the test's."""
+        self.go(3)
+        self.push()
+        time.sleep(0.3)
+
     def go(self, rows):
         for _ in range(abs(rows)):
             self.move(turn=1 if rows > 0 else -1)
@@ -218,8 +230,8 @@ class LaunchTest(unittest.TestCase):
     def test_the_screen_talks(self):
         self.mixer()
         app = self.screen()
-        self.go(2)
-        self.push()
+        self.car_test()
+        self.push()  # "Radio check"
         app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.assertGreater(self.loudest(), 8000)
         self.move(BACK)
@@ -229,7 +241,7 @@ class LaunchTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_no_mixer_is_said_so(self):
         app = self.screen()
-        self.go(2)
+        self.car_test()
         self.push()
         app.wait(r'Screen, No sound path: "Co-driver here', 5)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
@@ -240,7 +252,8 @@ class LaunchTest(unittest.TestCase):
         self.mixer()
         service, app = self.service(), self.screen()
         self.until(lambda: (self.data / "answer").exists(), 3)
-        self.go(4)
+        self.car_test()
+        self.go(1)
         self.push()
         self.until(lambda: "Asked the background" in self.journal(), 3)
         time.sleep(0.5)
@@ -314,16 +327,21 @@ class LaunchTest(unittest.TestCase):
         self.until(lambda: (self.data / "answer").read_text().endswith(" 1\n"), 3)
         self.value("driving.speedActual", '{"speedActual":50}')
         time.sleep(1.5)
-        self.go(2)
-        self.push()  # "Talk now"
-        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.go(1)
-        self.push()  # "Hear its lines"
+        self.push()  # "Hear a line"
         app.wait(f"Screen, Mixed with music: {words('start')}", 15)
+        self.go(-1)
+        self.car_test()
+        self.push()  # "Radio check"
+        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.go(1)
         self.push()
         self.until(lambda: "Asked the background" in self.journal(), 3)
-        self.go(-4)
+        self.go(1)
+        self.push()  # "Journal", and back home to where the cursor was
+        self.back()
+        self.back()
+        self.go(-3)
         self.push()
         self.until(lambda: (self.data / "answer").read_text().endswith(" 0\n"), 3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
@@ -348,15 +366,16 @@ class LaunchTest(unittest.TestCase):
         watcher = threading.Thread(target=watch)
         watcher.start()
         self.addCleanup(lambda: (done.set(), watcher.join()))
-        self.go(2)
+        self.car_test()
         self.value("driving.speedActual", '{"speedActual":50}')
         self.until(lambda: talks("words"), 8)
-        self.push()  # "Talk now", in the middle of his sentence
+        self.push()  # "Radio check", in the middle of his sentence
         app.wait(r'Screen, Mixed with music: "Co-driver here', 25)
         journal = self.journal()
         self.assertEqual(journal.count("music"), 2, journal)
         # And the other way round: the background waits for the screen.
-        self.go(1)
+        self.back()
+        self.go(-2)
         self.push()
         self.until(lambda: talks("words-screen"), 3)
         self.temperatures(135, 100)

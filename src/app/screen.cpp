@@ -9,84 +9,243 @@
 namespace crew {
 
 namespace {
-/* The radio check has a row of its own; the other lines share one. */
-bool is_row(const Shown& s, bool check) { return (s.cue == kRadioCheck) == check; }
-bool waits(const Shown& s, bool check) { return s.waiting != kCueCount && (s.waiting == kRadioCheck) == check; }
-const char* line_state(const Shown& s, bool check) {
-  if (waits(s, check)) return "In a moment";
-  if (!is_row(s, check)) return "";
-  return s.talking ? "Talking" : s.spoken == kNotYet ? "" : spoken_text(s.spoken);
+
+const uint64_t kSoundAfterMs = 300;  // the car takes about this long to give the navigation voice its turn
+
+template <size_t N>
+void put(char (&out)[N], const char* text) {
+  snprintf(out, N, "%s", text);
 }
-uint8_t line_flags(const Shown& s, bool check) {
-  if (waits(s, check) || !is_row(s, check) || s.talking || s.spoken == kNotYet) return 0;
-  return s.spoken == kAsNavigation ? nbt::ui::kItemOk : nbt::ui::kItemWarn;
+
+void add_button(View* v, const char* label, bool off = false) {
+  Button& b = v->buttons[v->button_count++];
+  put(b.label, label);
+  b.off = off;
 }
+
+void begin(View* v, Layout layout, const char* title, size_t focus) {
+  memset(v, 0, sizeof(*v));
+  v->layout = static_cast<uint8_t>(layout);
+  v->focus = focus;
+  put(v->title, title);
+  v->footer_tone = kMuted;
+}
+
+void put_status(const Shown& s, View* v) {
+  v->status_tone = kWarn;
+  if (s.said.now) {
+    put(v->status, "Talking");
+    v->status_tone = kAccent;
+  } else if (!s.service) {
+    put(v->status, s.asked_service ? "Not running" : "Checking");
+    if (!s.asked_service) v->status_tone = kMuted;
+  } else if (s.talk == kTalkOff) {
+    put(v->status, "Talk is off in Settings");
+  } else if (s.quiet) {
+    put(v->status, "Quiet until you park");
+  } else {
+    put(v->status, s.talk == kTalkWarnings ? "Warnings only" : "Listening");
+    v->status_tone = kGood;
+  }
+}
+
+uint8_t gauge_tone(int id, double v) {
+  switch (id) {
+    case kOil: return v < 80 ? kCold : v >= 130 ? kHot : kGood;
+    case kEngine: return v < 70 ? kCold : v >= 118 ? kHot : kGood;
+    case kFuel: return v <= 8 ? kWarn : kGood;
+    case kOutside: return v <= 3 ? kCold : v >= 35 ? kWarn : kGood;
+  }
+  return kPlain;
+}
+
+void put_gauge(const Shown& s, int id, double low, double high, Gauge* g) {
+  const Reading& r = s.car->reading(id);
+  put(g->name, kReadings[id].name);
+  g->tone = kMuted;
+  if (!s.car->granted()) return put(g->value, "Not allowed");
+  reading_text(static_cast<ReadingId>(id), r, g->value, sizeof(g->value));
+  if (!r.known) return;
+  const double level = (r.raw - low) / (high - low) * 1000;
+  g->level = static_cast<uint16_t>(level < 0 ? 0 : level > 1000 ? 1000 : level);
+  if (s.awake) g->tone = gauge_tone(id, r.raw);
+}
+
+void put_words(const Shown& s, View* v) {
+  const Said& said = s.said;
+  if (said.line.words) {
+    put(v->home.words, said.line.words);
+    memcpy(v->home.wave, said.wave, sizeof(v->home.wave));
+    const uint64_t passed = s.now > said.at ? s.now - said.at : 0;
+    if (said.now) {
+      put(v->home.label, "TALKING");
+      v->home.talking = true;
+      const uint64_t length = said.line.count * 1000ull / kVoiceRate + 1;
+      const uint64_t bars = passed > kSoundAfterMs ? (passed - kSoundAfterMs) * kWaveBars / length : 0;
+      // In steps of three: each one draws the page again.
+      v->home.played = static_cast<uint8_t>(bars >= kWaveBars ? static_cast<uint64_t>(kWaveBars) : bars / 3 * 3 + 1);
+      return;
+    }
+    put(v->home.label, "JUST SAID");
+    v->home.played = kWaveBars;
+    if (passed < 60000)
+      put(v->home.when, "Just now");
+    else if (passed < 3600000)
+      snprintf(v->home.when, sizeof(v->home.when), "%u min ago", static_cast<unsigned>(passed / 60000));
+    else
+      snprintf(v->home.when, sizeof(v->home.when), "%u h ago", static_cast<unsigned>(passed / 3600000));
+    if (said.how == kDropped || said.how == kNoMixer || said.how == kNoAnswer) {
+      put(v->home.under, spoken_text(said.how));
+      v->home.under_tone = kWarn;
+      return;
+    }
+  } else {
+    put(v->home.label, "YOUR CO-DRIVER");
+    if (!s.service)
+      put(v->home.words, s.asked_service ? "Off duty" : "Looking for him");
+    else
+      put(v->home.words, s.quiet ? "Lips sealed" : "Strapped in and ready");
+  }
+  v->home.under_tone = kMuted;
+  if (!s.service && s.asked_service)
+    put(v->home.under, "Turn on Start with the car in NBT Manager");
+  else
+    put(v->home.under, "He knows nothing of the road ahead");
+}
+
 }  // namespace
 
-void fill_main(const Shown& s, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page& page) {
-  using namespace nbt::ui;
-  char value[64];
-  rows.clear();
-  rows.add("Quiet until I park", kItemAction, !s.service ? "" : s.quiet ? "On" : "Off", s.quiet ? kItemOk : 0);
-  value[0] = 0;
-  if (s.drive) snprintf(value, sizeof(value), "%d min", s.drive->minutes);
-  rows.add("Last drive", kItemEntry, s.drive ? value : "None yet", s.drive ? kItemNav : 0);
-  rows.add("Talk now", kItemAction, line_state(s, true), line_flags(s, true));
-  rows.add("Hear its lines", kItemAction, line_state(s, false), line_flags(s, false));
-  value[0] = 0;
-  if (s.seconds_left >= 0) snprintf(value, sizeof(value), "In %d s: open maps or music", s.seconds_left);
-  rows.add("Talk in 30 seconds", kItemAction, value);
+void view_home(const Shown& s, size_t focus, View* v) {
+  begin(v, kHomeLayout, "CoDriver", focus);
+  put_status(s, v);
+  put_words(s, v);
+  put_gauge(s, kOil, 20, 150, &v->home.gauges[0]);
+  put_gauge(s, kEngine, 20, 130, &v->home.gauges[1]);
+  put_gauge(s, kFuel, 0, 60, &v->home.gauges[2]);
+  put_gauge(s, kOutside, -20, 45, &v->home.gauges[3]);
+  add_button(v, s.quiet ? "Talk again" : "Quiet", !s.service);
+  add_button(v, "Hear a line");
+  add_button(v, "Last drive", !s.drive);
+  add_button(v, "Car test");
+  switch (focus) {
+    case kHomeQuiet:
+      put(v->footer, !s.service ? "He isn't running in the background" : s.quiet ? "He starts talking again" : "He says nothing until you park");
+      break;
+    case kHomeHear:
+      put(v->footer, s.waiting != kCueCount ? "In a moment" : "Plays his lines one by one");
+      break;
+    case kHomeDrive:
+      if (s.drive)
+        snprintf(v->footer, sizeof(v->footer), "%d minutes in numbers", s.drive->minutes);
+      else
+        put(v->footer, "No drive yet");
+      break;
+    case kHomeTest: put(v->footer, "The sound, and what the car tells him"); break;
+  }
+  put(v->keys, "HOLD BACK: CLOSE");
+}
+
+void view_test(const Shown& s, size_t focus, View* v) {
+  begin(v, kTestLayout, "Car test", focus);
+  // How the radio check went, and nothing else: it is what the test asks.
+  if (s.waiting != kCueCount) {
+    put(v->status, "In a moment");
+    v->status_tone = kMuted;
+  } else if (s.talking) {
+    put(v->status, "Talking");
+    v->status_tone = kAccent;
+  } else if (s.spoken != kNotYet) {
+    put(v->status, spoken_text(s.spoken));
+    v->status_tone = s.spoken == kAsNavigation ? kGood : kWarn;
+  }
   for (int i = 0; i < kReadingCount; ++i) {
     const Reading& r = s.car->reading(i);
-    if (s.car->granted())
-      reading_text(static_cast<ReadingId>(i), r, value, sizeof(value));
-    else
-      snprintf(value, sizeof(value), "Not allowed");
-    rows.add(kReadings[i].name, kItemEntry, value,
-             r.known ? (s.awake ? kItemOk : 0) : r.refused || !s.car->granted() ? kItemWarn : 0);
-    char said[64] = "";
-    if (r.known) snprintf(said, sizeof(said), "Car says %.1f%s", r.raw, s.awake ? "" : " (not changing)");
-    if (r.refused) snprintf(said, sizeof(said), "Car says %.40s", s.car->text(i));
-    rows.set_detail(static_cast<size_t>(kRowReadings + i), said);
+    Cell& c = v->cells[i];
+    put(c.name, kReadings[i].name);
+    c.tone = kMuted;
+    if (!s.car->granted()) {
+      put(c.value, "Not allowed");
+      c.tone = kWarn;
+      continue;
+    }
+    reading_text(static_cast<ReadingId>(i), r, c.value, sizeof(c.value));
+    if (r.known) {
+      snprintf(c.raw, sizeof(c.raw), "Car: %.1f", r.raw);
+      if (s.awake) c.tone = kGood;
+    } else if (r.refused) {
+      snprintf(c.raw, sizeof(c.raw), "%.12s", s.car->text(i));
+      c.tone = kWarn;
+    }
   }
+  Cell& back = v->cells[kReadingCount];
+  put(back.name, "Background");
   if (s.service)
-    snprintf(value, sizeof(value), "Running, %u min", s.service_minutes);
+    snprintf(back.value, sizeof(back.value), "On, %u min", s.service_minutes);
   else
-    snprintf(value, sizeof(value), "%s", s.asked_service ? "Not running" : "Checking");
-  rows.add("Background", kItemEntry, value, s.service ? kItemOk : s.asked_service ? kItemWarn : 0);
-  rows.add("What happened", kItemEntry, "", kItemNav);
-
-  page.title = "CoDriver";
-  page.items = &rows;
-  page.detail_x = 210;
-  page.hint = s.words[0] ? s.words : "He knows nothing of the road ahead. Hold BACK to close.";
-  page.depth = 0;
+    put(back.value, s.asked_service ? "Not running" : "Checking");
+  back.tone = s.service ? kGood : s.asked_service ? kWarn : kMuted;
+  add_button(v, "Radio check");
+  add_button(v, "Talk in 30 s");
+  add_button(v, "Journal");
+  add_button(v, "Back");
+  if (s.seconds_left >= 0) {
+    snprintf(v->footer, sizeof(v->footer), "He talks in %d s: open maps or music now", s.seconds_left);
+    v->footer_tone = kAccent;
+  } else if (focus == kTestCheck) {
+    put(v->footer, "He says one line: listen for it over the music");
+  } else if (focus == kTestLater) {
+    put(v->footer, "Time to open maps or music and hear him there");
+  } else if (focus == kTestJournal) {
+    put(v->footer, "All he said and saw, with the time");
+  } else if (!s.awake) {
+    put(v->footer, "The car's values are not changing: is it asleep?");
+  }
+  put(v->keys, "BACK: HOME");
 }
 
-void fill_drive(const DriveRecord& d, nbt::ui::ItemList<kDriveRows>& rows, nbt::ui::Page& page) {
+void view_drive(const DriveRecord& d, View* v) {
+  begin(v, kDriveLayout, "Last drive", 0);
   const char* const unknown = "The car didn't say";
-  char value[32];
-  rows.clear();
-  snprintf(value, sizeof(value), "%d min", d.minutes);
-  rows.add("Time", nbt::ui::kItemEntry, value);
-  snprintf(value, sizeof(value), "%d", d.corners);
-  rows.add("Firm corners", nbt::ui::kItemEntry, d.corners < 0 ? unknown : value);
-  snprintf(value, sizeof(value), "%.2f g", d.side / 980.665);
-  rows.add("Hardest corner", nbt::ui::kItemEntry, d.side < 0 ? unknown : value);
-  snprintf(value, sizeof(value), "%d", d.stops);
-  rows.add("Big stops", nbt::ui::kItemEntry, value);
-  snprintf(value, sizeof(value), "%d rpm", d.revs);
-  rows.add("Top revs", nbt::ui::kItemEntry, d.revs < 0 ? unknown : value);
-  page.title = "Last drive";
-  page.items = &rows;
-  page.hint = "As the car's sensors tell it. BACK returns.";
-  page.depth = 1;
+  Tile* t = v->tiles;
+  put(t[0].name, "HARDEST CORNER");
+  put(t[1].name, "TOP REVS");
+  put(t[2].name, "TIME");
+  put(t[3].name, "FIRM CORNERS");
+  put(t[4].name, "BIG STOPS");
+  for (int i = 0; i < kTiles; ++i) t[i].level = -1;
+  if (d.side < 0) {
+    put(t[0].value, unknown);
+  } else {
+    snprintf(t[0].value, sizeof(t[0].value), "%.2f", d.side / 980.665);
+    put(t[0].unit, "g");
+    t[0].level = static_cast<int16_t>(d.side > 1000 ? 1000 : d.side);  // full at 10 m/s2
+  }
+  if (d.revs < 0) {
+    put(t[1].value, unknown);
+  } else {
+    snprintf(t[1].value, sizeof(t[1].value), "%d", d.revs);
+    put(t[1].unit, "rpm");
+    t[1].level = static_cast<int16_t>(d.revs > 7000 ? 1000 : d.revs / 7);
+  }
+  snprintf(t[2].value, sizeof(t[2].value), "%d", d.minutes);
+  put(t[2].unit, "min");
+  if (d.corners < 0) {
+    put(t[3].value, unknown);
+  } else {
+    snprintf(t[3].value, sizeof(t[3].value), "%d", d.corners);
+    put(t[3].unit, d.corners == 1 ? "corner" : "corners");
+  }
+  snprintf(t[4].value, sizeof(t[4].value), "%d", d.stops);
+  put(t[4].unit, d.stops == 1 ? "stop" : "stops");
+  add_button(v, "Back");
+  put(v->footer, "As the car's sensors tell it");
+  put(v->keys, "BACK: HOME");
 }
 
-void fill_journal(const char* text, nbt::ui::ItemList<kJournalRows>& rows, nbt::ui::Page& page) {
-  rows.clear();
+void read_journal(const char* text, Journal* j) {
+  j->count = 0;
   const char* end = text + strlen(text);
-  while (end > text && rows.count() < kJournalRows) {
+  while (end > text && j->count < kJournalRows) {
     const char* stop = end[-1] == '\n' ? end - 1 : end;
     const char* begin = stop;
     while (begin > text && begin[-1] != '\n') --begin;
@@ -95,17 +254,31 @@ void fill_journal(const char* text, nbt::ui::ItemList<kJournalRows>& rows, nbt::
     const long long seconds = strtoll(begin, &words, 10);
     if (words == begin || *words != ' ' || words >= stop) continue;  // not a line of ours
     const time_t at = static_cast<time_t>(seconds);
+    JournalRow& row = j->rows[j->count++];
+    memset(&row, 0, sizeof(row));
     struct tm local;
-    char when[32] = "--:--", line[nbt::ui::kTextMax + 1];
+    put(row.when, "--:--");
     if (localtime_r(&at, &local))
-      snprintf(when, sizeof(when), "%02d:%02d:%02d", local.tm_hour, local.tm_min, local.tm_sec);
-    snprintf(line, sizeof(line), "%.*s", static_cast<int>(stop - words - 1), words + 1);
-    rows.add(line, nbt::ui::kItemEntry, when, nbt::ui::kItemSmall);
+      snprintf(row.when, sizeof(row.when), "%02d:%02d:%02d", local.tm_hour % 100, local.tm_min % 100, local.tm_sec % 100);
+    snprintf(row.text, sizeof(row.text), "%.*s", static_cast<int>(stop - words - 1), words + 1);
   }
-  page.title = "What happened";
-  page.items = &rows;
-  page.hint = "Newest first. BACK returns.";
-  page.depth = 1;
+}
+
+void view_journal(const Journal& j, size_t focus, View* v) {
+  begin(v, kJournalLayout, "Journal", focus);
+  v->journal.total = j.count;
+  // The cursor in the middle, but no empty rows at the ends.
+  size_t first = focus > kJournalInSight / 2 ? focus - kJournalInSight / 2 : 0;
+  if (first + kJournalInSight > j.count) first = j.count > kJournalInSight ? j.count - kJournalInSight : 0;
+  v->journal.first = first;
+  for (size_t i = first; i < j.count && i < first + kJournalInSight; ++i) v->journal.rows[v->journal.count++] = j.rows[i];
+  if (focus < j.count) {
+    put(v->journal.full, j.rows[focus].text);
+    snprintf(v->status, sizeof(v->status), "%u of %u", static_cast<unsigned>(focus + 1), static_cast<unsigned>(j.count));
+    v->status_tone = kMuted;
+  }
+  put(v->footer, "Newest first");
+  put(v->keys, "BACK: CAR TEST");
 }
 
 }  // namespace crew
