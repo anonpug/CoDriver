@@ -1,0 +1,809 @@
+// SPDX-License-Identifier: MPL-2.0
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <string>
+
+#include "app/voice.hpp"
+#include "core/codriver.hpp"
+#include "core/link.hpp"
+#include "core/readings.hpp"
+
+#define CHECK(x) \
+  do { if (!(x)) { printf("%s:%d: %s\n", __FILE__, __LINE__, #x); exit(1); } } while (0)
+
+using namespace crew;
+
+static void readings() {
+  const char* both = "{\"temperature\":{\"engine\":93,\"oil\":84}}";
+  CHECK(take_reading(kOil, both).known && take_reading(kOil, both).raw == 84);
+  CHECK(take_reading(kEngine, both).raw == 93);
+  CHECK(take_reading(kOutside, "{\"temperatureExterior\":-3.5}").raw == -3.5);
+  CHECK(take_reading(kFuel, "{\"fuel\":{\"range\":120,\"reserve\":0,\"tanklevel\":12}}").raw == 12);
+  // No value yet is not the same as a value that cannot be true.
+  CHECK(!take_reading(kOil, NULL).known && !take_reading(kOil, NULL).refused);
+  CHECK(take_reading(kOil, "{\"temperature\":{\"engine\":93,\"oil\":255}}").refused);
+  CHECK(take_reading(kFuel, "{\"fuel\":{\"tanklevel\":65535}}").refused);
+  CHECK(take_reading(kOil, "").refused && take_reading(kOil, "{\"oil\":").refused);
+  CHECK(take_reading(kOil, "{\"oil\":\"84\"}").refused && take_reading(kOil, "{\"oil\":84").refused);
+  char text[32];
+  reading_text(kOil, take_reading(kOil, both), text, sizeof(text));
+  CHECK(!strcmp(text, "183 \xC2\xB0" "F"));
+  reading_text(kFuel, take_reading(kFuel, "{\"tanklevel\":12}"), text, sizeof(text));
+  CHECK(!strcmp(text, "3.2 gal"));
+}
+
+static Reading oil(double c) {
+  const Reading r = {true, false, c};
+  return r;
+}
+
+static void oil_warm() {
+  const Reading none = {false, false, 0};
+  OilWarm warm;
+  CHECK(!warm.sample(oil(90), 0));  // warm from the start: nothing to say
+  CHECK(!warm.sample(oil(0), 1000) && !warm.sample(oil(90), 2000));  // one odd value
+  CHECK(!warm.sample(oil(20), 3000) && !warm.sample(none, 8000) && !warm.sample(oil(20), 14000));
+  CHECK(!warm.sample(oil(90), 15000));  // the gap started the cold time anew
+  CHECK(!warm.sample(oil(20), 20000) && !warm.sample(oil(64), 30000));
+  CHECK(!warm.sample(oil(81.9), 40000) && warm.sample(oil(82), 41000));
+  CHECK(!warm.sample(oil(95), 42000) && !warm.sample(oil(70), 43000) && !warm.sample(oil(82), 44000));
+  CHECK(!warm.sample(oil(40), 50000) && !warm.sample(oil(40), 60000) && warm.sample(oil(83), 61000));
+  // Warm after a time nobody saw: not a word.
+  CHECK(!warm.sample(oil(20), 70000) && !warm.sample(oil(20), 81000) && !warm.sample(oil(90), 200000));
+}
+
+/* A drive: values go on until set again, looked at five times a second. */
+struct Drive {
+  Codriver codriver;
+  Reading r[kReadingCount];
+  unsigned long long now;
+  unsigned long long busy_until;
+  int said[kCueCount];
+  Drive() : now(100000), busy_until(0) {
+    memset(r, 0, sizeof(r));
+    memset(said, 0, sizeof(said));
+    set(kSpeed, 0);
+    set(kSide, 0);
+    set(kRevs, 800);
+    set(kOil, 90);
+    set(kGear, 5);
+  }
+  void set(ReadingId id, double v) {
+    r[id].known = true;
+    r[id].raw = v;
+  }
+  void run(double seconds) {
+    for (int i = 0; i < seconds * 5; ++i, now += 200) {
+      const Cue cue = codriver.sample(r, now, now < busy_until);
+      if (cue != kCueCount) ++said[cue];
+    }
+  }
+  /* To `speed` at an even rate, in whole km/h as the car gives it. */
+  void to(double speed, double seconds) {
+    const double from = r[kSpeed].raw;
+    const int steps = static_cast<int>(seconds * 5);
+    for (int i = 1; i <= steps; ++i) {
+      set(kSpeed, static_cast<int>(from + (speed - from) * i / steps));
+      run(0.2);
+    }
+  }
+  int total() const {
+    int n = 0;
+    for (int i = 0; i < kCueCount; ++i) n += said[i];
+    return n;
+  }
+  void rolling() {  // past the first "off we go" and the pause after it
+    run(2);
+    to(60, 12);
+    run(30);
+    CHECK(said[kStart] == 1 && total() == 1);
+  }
+};
+
+static void driving() {
+  {  // calm: pulling away, stopping and bends as usual
+    Drive d;
+    d.rolling();
+    for (int i = 0; i < 4; ++i) {
+      d.set(kSide, i % 2 ? 2.5 : -2.5);
+      d.run(4);
+      d.set(kSide, 0);
+      d.to(0, 7);
+      d.run(5);
+      d.to(60, 9);
+      d.run(10);
+    }
+    CHECK(d.total() == 1);
+  }
+  {  // a launch, then a hard stop
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.run(5);
+    d.to(60, 3);
+    CHECK(d.said[kLaunch] == 1 && d.total() == 2);
+    d.run(30);
+    d.to(10, 3);
+    CHECK(d.said[kBrake] == 1 && d.total() == 3);
+  }
+  {  // the car skips a beat: one odd speed is no braking and no launch
+    Drive d;
+    d.rolling();
+    d.set(kSpeed, 0);
+    d.run(0.2);
+    d.set(kSpeed, 60);
+    d.run(30);
+    CHECK(d.total() == 1);
+  }
+  {  // corners either way, said on the way out, and a bump is not one
+    Drive d;
+    d.rolling();
+    d.set(kSide, -4.5);
+    d.run(2);
+    CHECK(d.said[kCorner] == 0);
+    d.set(kSide, -1);
+    d.run(1);
+    CHECK(d.said[kCorner] == 1);
+    d.run(30);
+    d.set(kSide, 7);
+    d.run(2);
+    d.set(kSide, 0);
+    d.run(30);
+    CHECK(d.said[kBigCorner] == 1 && d.total() == 3);
+    d.set(kSide, 8);
+    d.run(0.4);
+    d.set(kSide, 0);
+    d.run(5);
+    CHECK(d.total() == 3);
+  }
+  {  // how often it talks
+    const char* const settings[] = {"off", "rarely", "normal", "often"};
+    int last = -1;
+    for (int k = 0; k < 4; ++k) {
+      Drive d;
+      d.codriver.set_talk(talk_from(settings[k]));
+      d.to(60, 12);
+      for (int i = 0; i < 40; ++i) {
+        d.set(kSide, 5);
+        d.run(2);
+        d.set(kSide, 0);
+        d.run(3);
+      }
+      CHECK(k ? d.total() > last : d.total() == 0);
+      last = d.total();
+    }
+  }
+  {  // cold oil: only with revs, and not all the time
+    Drive d;
+    d.set(kOil, 30);
+    d.rolling();
+    d.set(kRevs, 4500);
+    d.run(60);
+    CHECK(d.said[kOilCold] == 1 && d.total() == 2);
+    d.set(kOil, 90);
+    d.run(180);
+    CHECK(d.said[kOilCold] == 1);
+  }
+  {  // smooth for five minutes, then parked: the stage is over
+    Drive d;
+    d.rolling();
+    d.set(kSide, 3);
+    d.run(290);
+    CHECK(d.said[kSmooth] == 1);
+    d.to(0, 8);
+    Codriver::Trip trip;
+    CHECK(!d.codriver.take_trip(&trip));
+    d.set(kGear, 3);
+    d.run(20);
+    CHECK(d.said[kFinish] == 1 && d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    CHECK(trip.side_max == 3 && trip.side_min == 0 && trip.corners == 0 && trip.stops == 0);
+    CHECK(trip.driving_ms > 330000 && trip.driving_ms < 345000);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2);
+  }
+  {  // the car says nothing
+    Drive d;
+    memset(d.r, 0, sizeof(d.r));
+    d.run(1000);
+    CHECK(d.total() == 0);
+  }
+}
+
+/* What lasts, and the rarer moments. Each drive says its cue and nothing else. */
+static void more_driving() {
+  {  // traffic: five stops in a few minutes, once
+    Drive d;
+    d.rolling();
+    for (int i = 0; i < 9; ++i) {
+      d.to(0, 5);
+      d.run(8);
+      d.to(20, 5);
+      d.run(8);
+    }
+    CHECK(d.said[kTraffic] == 1 && d.total() == 2);
+  }
+  {  // a long red light, once; the next one again; never in Park or without a gear
+    Drive d;
+    d.set(kGear, 3);
+    d.run(1);
+    d.set(kGear, 5);
+    d.rolling();
+    d.to(0, 8);
+    d.run(70);
+    CHECK(d.total() == 1);
+    d.run(200);
+    CHECK(d.said[kWaiting] == 1 && d.total() == 2);
+    d.to(50, 10);
+    d.to(0, 10);
+    d.run(100);
+    CHECK(d.said[kWaiting] == 2);
+    d.to(50, 10);
+    d.to(0, 10);
+    d.r[kGear].known = false;
+    d.run(200);
+    d.set(kGear, 3);
+    d.run(200);
+    CHECK(d.said[kWaiting] == 2 && d.total() == 3);
+  }
+  {  // reverse, not when the lever only passes it
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 2);
+    d.run(0.4);
+    d.set(kGear, 5);
+    d.run(5);
+    CHECK(d.total() == 1);
+    d.set(kGear, 2);
+    d.run(10);
+    CHECK(d.said[kReverse] == 1 && d.total() == 2);
+  }
+  {  // backing out of a parking space is not the start yet
+    Drive d;
+    d.set(kGear, 2);
+    d.to(8, 3);
+    d.to(0, 3);
+    CHECK(d.said[kReverse] == 1 && d.total() == 1);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 1 && d.total() == 2);
+  }
+  {  // another drive mode: the first value is none, and passing one is none
+    Drive d;
+    d.set(kDriveMode, 3);
+    d.rolling();
+    d.set(kDriveMode, 4);
+    d.run(1);
+    d.set(kDriveMode, 3);
+    d.run(5);
+    CHECK(d.total() == 1);
+    d.set(kDriveMode, 5);
+    d.run(30);
+    CHECK(d.said[kMode] == 1 && d.total() == 2);
+  }
+  {  // high revs on warm oil
+    Drive d;
+    d.rolling();
+    d.set(kRevs, 6200);
+    d.run(2);
+    CHECK(d.said[kHighRevs] == 1 && d.said[kOilCold] == 0 && d.total() == 2);
+  }
+  {  // a push on the move; the same gain over ten seconds is none
+    Drive d;
+    d.rolling();
+    d.to(95, 10);
+    CHECK(d.total() == 1);
+    d.to(60, 15);
+    d.to(100, 4);
+    d.run(5);
+    CHECK(d.said[kPush] == 1 && d.total() == 2);
+  }
+  {  // corner after corner
+    Drive d;
+    d.codriver.set_talk(kTalkOften);
+    d.rolling();
+    for (int i = 0; i < 4; ++i) {
+      d.set(kSide, i % 2 ? 4.5 : -4.5);
+      d.run(2);
+      d.set(kSide, 0);
+      d.run(8);
+    }
+    CHECK(d.said[kTwisty] == 1 && d.said[kCorner] == 3);
+  }
+  {  // a long straight at one speed, instead of the smooth remark
+    Drive d;
+    d.rolling();
+    d.to(105, 15);
+    d.run(245);
+    CHECK(d.said[kCruise] == 1 && d.said[kSmooth] == 0);
+    d.run(240);
+    CHECK(d.said[kCruise] == 1);
+  }
+  {  // low on fuel: once, until filled up; not for a moment's slosh
+    Drive d;
+    d.set(kFuel, 20);
+    d.rolling();
+    d.run(20);
+    d.set(kFuel, 7);
+    d.run(5);
+    d.set(kFuel, 9);
+    d.run(5);
+    CHECK(d.total() == 1);
+    d.set(kFuel, 7);
+    d.run(120);
+    CHECK(d.said[kLowFuel] == 1 && d.total() == 2);
+    d.set(kFuel, 50);
+    d.run(5);
+    d.set(kFuel, 6);
+    d.run(30);
+    CHECK(d.said[kLowFuel] == 2);
+  }
+  {  // the weather, once a drive
+    Drive cold, hot;
+    cold.set(kOutside, 1);
+    hot.set(kOutside, 38);
+    cold.rolling();
+    hot.rolling();
+    cold.run(150);
+    hot.run(150);
+    CHECK(cold.said[kFreezing] == 1 && cold.total() == 2);
+    CHECK(hot.said[kHotDay] == 1 && hot.total() == 2);
+  }
+  {  // a hot engine is said, again after five minutes, and keeps nothing else back
+    Drive d;
+    d.set(kEngine, 105);
+    d.rolling();
+    CHECK(d.said[kEngineHot] == 0);
+    d.set(kEngine, 121);
+    d.run(60);
+    CHECK(d.said[kEngineHot] == 1);
+    d.to(20, 3);
+    CHECK(d.said[kBrake] == 1);
+    d.run(300);
+    CHECK(d.said[kEngineHot] == 2);
+  }
+  {  // two hours, then the long finish
+    Drive d;
+    d.rolling();
+    d.run(3500);
+    CHECK(d.said[kLongDrive] == 0);
+    d.run(3700);
+    CHECK(d.said[kLongDrive] == 2);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(5);
+    CHECK(d.said[kLongFinish] == 1 && d.said[kFinish] == 0);
+  }
+  {  // the first words go by the clock
+    const int hours[] = {-1, 0, 4, 5, 8, 9, 20, 21};
+    const Cue cues[] = {kStart, kNightStart, kNightStart, kMorningStart,
+                        kMorningStart, kStart, kStart, kNightStart};
+    for (int i = 0; i < 8; ++i) {
+      Drive d;
+      d.codriver.set_hour(hours[i]);
+      d.to(40, 10);
+      CHECK(d.said[cues[i]] == 1 && d.total() == 1);
+    }
+  }
+}
+
+/* What went wrong once, or could. */
+static void corner_cases() {
+  {  // a warning, a start and a finish wait for the line being said
+    Drive d;
+    d.busy_until = d.now + 12000;
+    d.to(40, 10);
+    CHECK(d.total() == 0);
+    d.run(3);
+    CHECK(d.said[kStart] == 1);
+    d.busy_until = d.now + 15000;
+    d.set(kEngine, 125);
+    d.run(14);
+    CHECK(d.said[kEngineHot] == 0);
+    d.run(2);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kEngine, 90);
+    d.run(200);
+    d.to(0, 8);
+    d.busy_until = d.now + 6000;
+    d.set(kGear, 3);
+    d.run(5);
+    CHECK(d.said[kFinish] == 0);
+    d.run(5);
+    CHECK(d.said[kFinish] == 1);
+  }
+  {  // but not for long: the first words do not come in the middle of a drive
+    Drive d;
+    d.busy_until = d.now + 40000;
+    d.to(40, 10);
+    d.run(60);
+    CHECK(d.total() == 0);
+  }
+  {  // a corner is not said late
+    Drive d;
+    d.rolling();
+    d.set(kSide, 5);
+    d.run(2);
+    d.busy_until = d.now + 3000;
+    d.set(kSide, 0);
+    d.run(20);
+    CHECK(d.total() == 1);
+  }
+  {  // others talk too: a remark keeps its distance
+    Drive d;
+    d.rolling();
+    CHECK(d.codriver.has_room(d.now));
+    d.codriver.spoke(d.now);
+    CHECK(!d.codriver.has_room(d.now));
+    d.set(kRevs, 6500);
+    d.run(20);
+    CHECK(d.total() == 1);
+    d.run(10);
+    CHECK(d.said[kHighRevs] == 1);
+  }
+  {  // hours in Park are not hours at the wheel, and a new drive starts anew
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(3 * 3600);
+    CHECK(d.total() == 1);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    d.run(100);
+    CHECK(d.said[kStart] == 2 && d.said[kLongDrive] == 0);
+  }
+  {  // the car slept: nothing from before counts
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 2);
+    d.set(kEngine, 125);
+    d.run(0.4);
+    const int before = d.total();
+    d.now += 8 * 3600000ull;
+    d.run(0.4);
+    CHECK(d.total() == before);
+    d.set(kEngine, 40);
+    d.set(kGear, 5);
+    d.set(kSpeed, 0);
+    d.run(5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2 && d.said[kEngineHot] == 0);
+  }
+  {  // no speed from the car: the warnings still work
+    Drive d;
+    d.r[kSpeed].known = false;
+    d.set(kEngine, 125);
+    d.run(10);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kOil, 20);
+    d.set(kRevs, 5000);
+    d.run(10);
+    CHECK(d.said[kOilCold] == 1 && d.total() == 2);
+  }
+  {  // no gear from the car: a long stop ends the drive
+    Drive d;
+    d.r[kGear].known = false;
+    d.rolling();
+    d.to(0, 8);
+    d.run(900);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2 && d.total() == 2);
+  }
+  {  // a gearbox without Park: a parked car is not waiting at a light
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.run(900);
+    CHECK(d.total() == 1);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2 && d.total() == 2);
+  }
+  {  // the car wakes up and sets its mode: nobody pressed anything
+    Drive d;
+    d.set(kDriveMode, 0);
+    d.run(3);
+    d.set(kDriveMode, 3);
+    d.run(30);
+    CHECK(d.total() == 0);
+  }
+  {  // the program ends in the middle of a drive: its numbers are kept
+    Drive d;
+    d.rolling();
+    Codriver::Trip trip;
+    CHECK(!d.codriver.take_trip(&trip));
+    d.codriver.end_drive();
+    CHECK(d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    d.codriver.end_drive();
+    CHECK(!d.codriver.take_trip(&trip));
+  }
+  {  // the car slept and the first look after it is of the next drive: the last one's numbers stay
+    Drive d;
+    d.rolling();
+    d.set(kSide, 5);
+    d.run(2);
+    d.set(kSide, 0);
+    d.run(1);
+    d.now += 3600000;
+    d.set(kSide, 9);
+    d.run(1);
+    Codriver::Trip trip;
+    CHECK(d.codriver.take_trip(&trip) && trip.side_max == 5 && trip.corners == 1);
+  }
+  {  // short drives do not add up to a long one, and each has its own numbers
+    Drive d;
+    Codriver::Trip trip;
+    for (int i = 0; i < 4; ++i) {
+      d.set(kGear, 5);
+      d.set(kSide, 0);
+      d.to(40, 10);
+      d.set(kSide, i);
+      d.run(80);
+      d.to(0, 8);
+      d.set(kGear, 3);
+      d.run(30);
+      CHECK(!d.codriver.take_trip(&trip));  // a moment in Park is no end yet
+      d.run(40);
+      CHECK(d.codriver.take_trip(&trip) && trip.side_max == i && trip.driving_ms < 110000);
+    }
+    CHECK(d.said[kStart] == 4 && d.said[kFinish] == 0);
+  }
+  {  // the engine goes off in Park after a short drive, and with it the values
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(20);
+    d.now += 120000;
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2);
+  }
+  {  // with talking off nothing is said, and a hot engine does not hide the drive
+    Drive d;
+    d.codriver.set_talk(kTalkOff);
+    d.set(kEngine, 125);
+    d.to(60, 10);
+    d.run(300);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(1);
+    Codriver::Trip trip;
+    CHECK(d.total() == 0 && d.codriver.take_trip(&trip));
+  }
+  {  // what did not reach the speakers is said again, after a minute's rest
+    Drive d;
+    d.set(kFuel, 5);
+    d.set(kEngine, 125);
+    d.run(6);
+    CHECK(d.said[kEngineHot] == 1);
+    d.codriver.failed(kEngineHot, d.now);
+    d.run(58);
+    CHECK(d.total() == 1);
+    d.run(4);
+    CHECK(d.said[kEngineHot] == 2);
+    d.set(kEngine, 90);
+    d.to(60, 12);
+    d.run(60);
+    CHECK(d.said[kLowFuel] == 1);
+    d.codriver.failed(kLowFuel, d.now);
+    d.run(90);
+    CHECK(d.said[kLowFuel] == 2);
+  }
+}
+
+/* The setting "warnings", and quiet until Park. */
+static void restraint() {
+  {  // only what the car needs him to say
+    Drive d;
+    d.codriver.set_talk(talk_from("warnings"));
+    d.set(kOutside, 38);
+    d.set(kFuel, 30);
+    d.to(60, 3);
+    d.run(120);
+    d.set(kSide, 5);
+    d.run(2);
+    d.set(kSide, 0);
+    d.run(400);
+    d.set(kRevs, 6500);
+    d.run(30);
+    CHECK(d.total() == 0);
+    d.set(kFuel, 5);
+    d.run(30);
+    CHECK(d.said[kLowFuel] == 1);
+    d.set(kOil, 135);
+    d.run(10);
+    CHECK(d.said[kOilHot] == 1);
+    d.set(kEngine, 125);
+    d.run(10);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kOil, 30);
+    d.run(10);
+    CHECK(d.said[kOilCold] == 1 && d.total() == 4);
+    CHECK(!d.codriver.wanted(kOilWarm) && !d.codriver.wanted(kFinish) && d.codriver.wanted(kFreezing));
+  }
+  {  // hot oil: not for a moment, and again after five minutes
+    Drive d;
+    d.rolling();
+    d.set(kOil, 131);
+    d.run(4);
+    d.set(kOil, 129);
+    d.run(30);
+    CHECK(d.said[kOilHot] == 0);
+    d.set(kOil, 131);
+    d.run(200);
+    CHECK(d.said[kOilHot] == 1);
+    d.run(200);
+    CHECK(d.said[kOilHot] == 2);
+  }
+  {  // quiet to the end of the drive, the last words too; the next one is as always
+    Drive d;
+    d.rolling();
+    d.codriver.set_quiet(true);
+    d.set(kFuel, 5);
+    d.run(400);
+    CHECK(d.total() == 1);
+    d.set(kEngine, 125);
+    d.run(10);
+    CHECK(d.said[kEngineHot] == 1);
+    d.set(kEngine, 90);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(20);
+    CHECK(!d.codriver.quiet() && d.total() == 2);
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.said[kStart] == 2);
+  }
+  {  // asked for before setting off: for the drive that follows, not for tomorrow's
+    Drive d;
+    d.set(kGear, 3);
+    d.codriver.set_quiet(true);
+    d.run(300);
+    CHECK(d.codriver.quiet());
+    d.set(kGear, 5);
+    d.to(40, 10);
+    CHECK(d.total() == 0);
+    Drive e;
+    e.set(kGear, 3);
+    e.run(1);
+    e.codriver.set_quiet(true);
+    e.now += 8 * 3600000ull;
+    e.run(1);
+    CHECK(!e.codriver.quiet());
+  }
+}
+
+/* Hours of values that make no sense: no crash, and never two remarks at once. */
+static void nonsense() {
+  unsigned seed = 1;
+  for (int round = 0; round < 40; ++round) {
+    Codriver driver;
+    driver.set_talk(kTalkOften);
+    Reading r[kReadingCount];
+    memset(r, 0, sizeof(r));
+    unsigned long long now = 1, last = 0;
+    for (int i = 0; i < 20000; ++i) {
+      seed = seed * 1103515245u + 12345u;
+      const int id = static_cast<int>((seed >> 16) % kReadingCount);
+      seed = seed * 1103515245u + 12345u;
+      char json[64];
+      snprintf(json, sizeof(json), "{\"%s\":%d}", kReadings[id].key,
+               static_cast<int>((seed >> 16) % 400) - (id == kSide || id == kWheel ? 200 : 20));
+      r[id] = take_reading(static_cast<ReadingId>(id), (seed >> 8) % 9 ? json : NULL);
+      now += (seed >> 20) % 977 ? 200 : 700000;
+      const Cue cue = driver.sample(r, now, false);
+      if (cue == kCueCount) continue;
+      CHECK(cue > kBackground && cue < kCueCount && (!last || now - last >= 5000));
+      last = now;
+    }
+  }
+}
+
+/* Anything at all in place of the car's text. */
+static void garbage() {
+  unsigned seed = 7;
+  const char letters[] = "{}\":,.-+eE0123456789 oilgearnainf";
+  for (int i = 0; i < 200000; ++i) {
+    char text[64];
+    seed = seed * 1103515245u + 12345u;
+    const size_t n = (seed >> 16) % (sizeof(text) - 1);
+    for (size_t k = 0; k < n; ++k) {
+      seed = seed * 1103515245u + 12345u;
+      text[k] = letters[(seed >> 16) % (sizeof(letters) - 1)];
+    }
+    text[n] = 0;
+    const char* const starts[] = {"{\"oil\":", "{\"gear\":", ""};
+    const std::string all = std::string(starts[i % 3]) + text;
+    const Reading oil = take_reading(kOil, all.c_str()), gear = take_reading(kGear, all.c_str());
+    CHECK(oil.known != oil.refused && (!oil.known || (oil.raw >= -50 && oil.raw <= 200)));
+    CHECK(gear.known != gear.refused && (!gear.known || (gear.raw >= 1 && gear.raw <= 14)));
+  }
+}
+
+/* Every line there is can be played, and has a voice in it. */
+static void voices() {
+  for (int c = 0; c < kCueCount; ++c) {
+    const VoiceCue cue = voice(static_cast<Cue>(c));
+    CHECK(cue.count);
+    for (size_t i = 0; i < cue.count; ++i) {
+      VoiceReader reader;
+      reader.start(cue.lines[i]);
+      int16_t pcm[333];
+      size_t all = 0, n;
+      double power = 0;
+      while ((n = reader.read(pcm, 333)) != 0) {
+        for (size_t k = 0; k < n; ++k) power += static_cast<double>(pcm[k]) * pcm[k];
+        all += n;
+      }
+      CHECK(all == cue.lines[i].count && all > 16000 && all < 16000 * 12);
+      CHECK(power / all > 500.0 * 500 && power / all < 12000.0 * 12000);
+    }
+  }
+}
+
+static void link_files() {
+  char dir[] = "/tmp/crewchief-XXXXXX";
+  CHECK(mkdtemp(dir));
+  Link link;
+  Pair p = {0, 0, 0};
+  CHECK(!link.put("request", p) && !link.get("request", &p));  // not open
+  CHECK(!link.open("relative", false) && link.open(dir, false));
+  CHECK(!link.get("request", &p));
+  const Pair wish = {123456789012ull, 5, 2};
+  CHECK(link.put("request", wish) && link.get("request", &p) && p.id == wish.id && p.value == 5 && p.extra == 2);
+  DriveRecord drive = {23, 6, 2, 451, 5200}, back;
+  CHECK(!link.get_drive(&back) && link.put_drive(drive) && link.get_drive(&back));
+  CHECK(back.minutes == 23 && back.corners == 6 && back.stops == 2 && back.side == 451 && back.revs == 5200);
+  CHECK(system((std::string("printf 'drive1 23 6 2 45' >") + dir + "/drive").c_str()) == 0 && !link.get_drive(&back));
+  char tail[64];
+  CHECK(link.tail(tail, sizeof(tail)) == 0);
+  link.note("first");
+  CHECK(strstr(tail, "first") == NULL && link.tail(tail, sizeof(tail)) && strstr(tail, " first\n"));
+  for (int i = 0; i < 20; ++i) link.note("a longer line");
+  const size_t n = link.tail(tail, sizeof(tail));  // only whole lines
+  CHECK(n == strlen(tail) && n && tail[0] >= '0' && tail[0] <= '9' && tail[n - 1] == '\n');
+  for (int i = 0; i < 2000; ++i) link.note("filling the journal up");
+  FILE* f = fopen((std::string(dir) + "/journal").c_str(), "r");
+  fseek(f, 0, SEEK_END);
+  CHECK(ftell(f) <= static_cast<long>(Link::kJournalMax) + 256);
+  CHECK(ftell(f) >= static_cast<long>(Link::kJournalMax) / 2 - 256);  // the newer half stays
+  fclose(f);
+  link.note(std::string(1000, 'x').c_str());
+  {  // the screen writes a journal of its own; both are read as one, by time
+    Link screen;
+    CHECK(system((std::string("cd ") + dir + " && printf '100 a\\n300 c\\n' >journal && printf '200 b\\n400 d\\n' "
+                  ">journal-screen").c_str()) == 0);
+    CHECK(screen.open(dir, true));
+    char all[128];
+    CHECK(screen.tail(all, sizeof(all)) == 24 && !strcmp(all, "100 a\n200 b\n300 c\n400 d\n"));
+    screen.note("e");
+    CHECK(system((std::string("grep -q e ") + dir + "/journal-screen && ! grep -q e " + dir + "/journal").c_str()) == 0);
+  }
+  {  // a full journal that cannot be made smaller stays as it is
+    const std::string d(dir);
+    CHECK(system(("yes '1 full' | head -c 33000 >" + d + "/journal && mkdir " + d + "/journal.next").c_str()) == 0);
+    link.note("no room");
+    CHECK(system(("test $(stat -c %s " + d + "/journal) = 33000 && rmdir " + d + "/journal.next").c_str()) == 0);
+    link.note("room");
+    CHECK(system(("test $(stat -c %s " + d + "/journal) -lt 17000 && tail -1 " + d + "/journal | grep -q room").c_str()) == 0);
+  }
+  CHECK(system((std::string("rm -rf ") + dir).c_str()) == 0);
+}
+
+int main() {
+  readings();
+  oil_warm();
+  driving();
+  more_driving();
+  corner_cases();
+  restraint();
+  nonsense();
+  garbage();
+  voices();
+  link_files();
+  puts("core: ok");
+}
