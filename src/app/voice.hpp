@@ -11,8 +11,14 @@
 namespace crew {
 
 enum { kVoiceRate = 16000 };  // mono
+/* The setting "mood"; a line is for one or more of them. */
+enum Mood { kCheeky = 1, kHyped = 2, kCalm = 4 };
+enum { kRare = 8 };  // now and then only
+Mood mood_from(const char* setting);
+
 struct VoiceLine {
   const char* words;
+  unsigned moods;
   const uint8_t* sound;  // IMA ADPCM, in WAV's blocks of kVoiceBlock bytes
   size_t count;          // samples
 };
@@ -21,6 +27,10 @@ struct VoiceCue {
   size_t count;
 };
 VoiceCue voice(Cue cue);
+/* Which of `cue`'s lines comes next: those for `mood` in turn after `last`
+ * (from 1; 0: any, or each drive would begin the same), one time in ten a rare
+ * one. `chance`: any number. */
+size_t pick_line(const VoiceCue& cue, Mood mood, size_t last, uint32_t chance);
 
 enum { kVoiceBlock = 256 };
 /* Turns a line's sound into samples, from its start. */

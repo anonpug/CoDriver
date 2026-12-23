@@ -2,9 +2,7 @@
 #include "app/screen.hpp"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 namespace crew {
 
@@ -203,65 +201,57 @@ void view_test(const Shown& s, size_t focus, View* v) {
   put(v->keys, "BACK: HOME");
 }
 
-void view_drive(const DriveRecord& d, View* v) {
+void view_drive(const Memory& m, View* v) {
   begin(v, kDriveLayout, "Last drive", 0);
+  const DriveRecord& d = m.drives[m.count - 1];
   const char* const unknown = "The car didn't say";
   Tile* t = v->tiles;
-  put(t[0].name, "HARDEST CORNER");
-  put(t[1].name, "TOP REVS");
-  put(t[2].name, "TIME");
-  put(t[3].name, "FIRM CORNERS");
-  put(t[4].name, "BIG STOPS");
+  put(t[0].name, "SMOOTHNESS");
+  put(t[1].name, "HARDEST CORNER");
+  put(t[2].name, "TOP REVS");
+  put(t[3].name, "TIME");
+  put(t[4].name, "FIRM CORNERS");
+  put(t[5].name, "BIG STOPS");
   for (int i = 0; i < kTiles; ++i) t[i].level = -1;
-  if (d.side < 0) {
-    put(t[0].value, unknown);
+  if (d.score < 0) {
+    put(t[0].value, "Too short to say");
   } else {
-    snprintf(t[0].value, sizeof(t[0].value), "%.2f", d.side / 980.665);
-    put(t[0].unit, "g");
-    t[0].level = static_cast<int16_t>(d.side > 1000 ? 1000 : d.side);  // full at 10 m/s2
+    snprintf(t[0].value, sizeof(t[0].value), "%d", d.score);
+    put(t[0].unit, "out of 10");
+    t[0].level = static_cast<int16_t>(d.score * 100);
   }
-  if (d.revs < 0) {
+  if (d.side < 0) {
     put(t[1].value, unknown);
   } else {
-    snprintf(t[1].value, sizeof(t[1].value), "%d", d.revs);
-    put(t[1].unit, "rpm");
-    t[1].level = static_cast<int16_t>(d.revs > 7000 ? 1000 : d.revs / 7);
+    snprintf(t[1].value, sizeof(t[1].value), "%.2f", d.side / 980.665);
+    put(t[1].unit, "g");
+    t[1].level = static_cast<int16_t>(d.side > 1000 ? 1000 : d.side);  // full at 10 m/s2
   }
-  snprintf(t[2].value, sizeof(t[2].value), "%d", d.minutes);
-  put(t[2].unit, "min");
-  if (d.corners < 0) {
-    put(t[3].value, unknown);
+  if (d.revs < 0) {
+    put(t[2].value, unknown);
   } else {
-    snprintf(t[3].value, sizeof(t[3].value), "%d", d.corners);
-    put(t[3].unit, d.corners == 1 ? "corner" : "corners");
+    snprintf(t[2].value, sizeof(t[2].value), "%d", d.revs);
+    put(t[2].unit, "rpm");
+    t[2].level = static_cast<int16_t>(d.revs > 7000 ? 1000 : d.revs / 7);
   }
-  snprintf(t[4].value, sizeof(t[4].value), "%d", d.stops);
-  put(t[4].unit, d.stops == 1 ? "stop" : "stops");
+  snprintf(t[3].value, sizeof(t[3].value), "%d", d.minutes);
+  put(t[3].unit, "min");
+  if (d.corners < 0) {
+    put(t[4].value, unknown);
+  } else {
+    snprintf(t[4].value, sizeof(t[4].value), "%d", d.corners);
+    put(t[4].unit, d.corners == 1 ? "corner" : "corners");
+  }
+  snprintf(t[5].value, sizeof(t[5].value), "%d", d.stops);
+  put(t[5].unit, d.stops == 1 ? "stop" : "stops");
+  size_t at = kTrend;
+  for (size_t i = m.count; i-- && at;)
+    if (m.drives[i].score > 0) v->trend[--at] = static_cast<uint8_t>(m.drives[i].score);
   add_button(v, "Back");
+  snprintf(v->status, sizeof(v->status), "%u %s together", m.total, m.total == 1 ? "drive" : "drives");
+  v->status_tone = kMuted;
   put(v->footer, "As the car's sensors tell it");
   put(v->keys, "BACK: HOME");
-}
-
-void read_journal(const char* text, Journal* j) {
-  j->count = 0;
-  const char* end = text + strlen(text);
-  while (end > text && j->count < kJournalRows) {
-    const char* stop = end[-1] == '\n' ? end - 1 : end;
-    const char* begin = stop;
-    while (begin > text && begin[-1] != '\n') --begin;
-    end = begin;
-    char* words;
-    const long long seconds = strtoll(begin, &words, 10);
-    if (words == begin || *words != ' ' || words >= stop) continue;  // not a line of ours
-    const time_t at = static_cast<time_t>(seconds);
-    JournalRow& row = j->rows[j->count++];
-    memset(&row, 0, sizeof(row));
-    struct tm local;
-    put(row.when, "--:--");
-    if (localtime_r(&at, &local))
-      snprintf(row.when, sizeof(row.when), "%02d:%02d:%02d", local.tm_hour % 100, local.tm_min % 100, local.tm_sec % 100);
-    snprintf(row.text, sizeof(row.text), "%.*s", static_cast<int>(stop - words - 1), words + 1);
-  }
 }
 
 void view_journal(const Journal& j, size_t focus, View* v) {

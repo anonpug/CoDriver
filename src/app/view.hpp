@@ -8,12 +8,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/journal.hpp"
+
 namespace crew {
 
 enum Layout { kHomeLayout, kDriveLayout, kTestLayout, kJournalLayout };
 enum Tone { kPlain, kMuted, kAccent, kGood, kCold, kWarn, kHot };
 
-enum { kButtons = 4, kWaveBars = 60, kGauges = 4, kCells = 12, kTiles = 5, kJournalRows = 40, kJournalInSight = 6 };
+enum { kButtons = 4, kWaveBars = 60, kGauges = 4, kCells = 12, kTiles = 6, kJournalInSight = 6, kTrend = 12 };
 
 struct Button {
   char label[24];
@@ -31,9 +33,6 @@ struct Cell {
 struct Tile {
   char name[20], value[24], unit[12];
   int16_t level;  // of 1000; -1: no bar
-};
-struct JournalRow {
-  char when[12], text[160];
 };
 
 struct View {
@@ -56,6 +55,7 @@ struct View {
     Gauge gauges[kGauges];
   } home;
   Tile tiles[kTiles];
+  uint8_t trend[kTrend];  // the last drives' smoothness, the newest last; 0: none
   Cell cells[kCells];
   struct {
     JournalRow rows[kJournalInSight];

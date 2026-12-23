@@ -52,10 +52,14 @@ def xvfb():
 class App:
     """The application, its log (standard error) read by line."""
 
-    def __init__(self, env, args=(), pass_fds=()):
+    def __init__(self, env, args=(), pass_fds=(), page=None):
         full = {k: v for k, v in os.environ.items() if not k.startswith("NBT_")}
         full.update(env)
-        self.proc = subprocess.Popen([str(APP), *args], stdout=subprocess.DEVNULL,
+        command = [str(APP), *args]
+        if page:  # NBT Manager hands the phone's page over as descriptor 11
+            command = [sys.executable, "-c", "import os, sys; fd = os.open(sys.argv[1], os.O_RDWR); os.dup2(fd, 11);"
+                       "os.execv(sys.argv[2], sys.argv[2:])", str(page), *command]
+        self.proc = subprocess.Popen(command, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.PIPE, env=full, pass_fds=pass_fds)
         self.lines, self.seen, self.buf = [], [], b""
 
@@ -111,10 +115,11 @@ class CheckLaunchTest(unittest.TestCase):
                 os.close(lease_fd)
 
 
-def words(cue):
-    """A pattern for any of a cue's lines."""
-    lines = (line.partition("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines())
-    return '"(' + "|".join(re.escape(text) for name, _, text in lines if re.fullmatch(cue + r"_\d+", name)) + ')"'
+def words(cue, mood=""):
+    """A pattern for any of a cue's lines, or of those for a mood."""
+    lines = (line.split("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines() if "|" in line and line[0] != "#")
+    return '"(' + "|".join(re.escape(text) for name, moods, text in lines
+                           if re.fullmatch(cue + r"_\d+", name) and mood in moods) + ')"'
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
@@ -159,11 +164,11 @@ class LaunchTest(unittest.TestCase):
     def temperatures(self, engine, oil):
         self.value("engine.temperature", '{"temperature":{"engine":%d,"oil":%d}}' % (engine, oil))
 
-    def launch(self, env, ready, fds=()):
+    def launch(self, env, ready, fds=(), page=None):
         full = {"NBT_LAUNCH": "user", "NBT_DATA_DIR": str(self.data), "NBT_CDS_DIR": str(self.car),
                 "NBT_AUDIO_MIXER": self.address, "NBT_NO_AUDIO": "1"}
         full.update(env)
-        app = App(full, pass_fds=fds)
+        app = App(full, pass_fds=fds, page=page)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(ready)
         return app
@@ -300,6 +305,32 @@ class LaunchTest(unittest.TestCase):
         self.value("driving.gear", '{"gear":3}')
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         self.assertIn("side -4.51 to ", self.journal())
+
+    def test_the_phone_page_and_the_memory(self):
+        """What earlier drives left, on the phone and in his first words."""
+        self.mixer()
+        drive = "23 6 2 451 5240 8 %d end\n"
+        end = 29967725  # 2026-12-23 22:05 in minutes
+        (self.data / "drives").write_text("drives1 12 2\n" + drive % (end - 600) + drive.replace(" 8 ", " 6 ") % (end - 10))
+        (self.data / "journal").write_text('1798000000 Navigation voice: "Hello there"\n1798000001 Dropped: "Not heard"\n')
+        self.value("vehicle.time", '{"time":{"hour":22,"minute":5,"second":0,"date":23,"month":12,"weekday":3,"year":2026}}')
+        self.value("driving.gear", '{"gear":5}')
+        self.value("driving.speedActual", '{"speedActual":0}')
+        page = self.tmp / "page"
+        page.touch()
+        service = self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data,companion", "NBT_COMPANION_FD": "11",
+                               "NBT_COMPANION_EVENTS": str(self.tmp / "events"), "NBT_SETTING_MOOD": "calm"}, r"ready, service", page=page)
+        self.until(lambda: "Hello there" in page.read_text(), 3)
+        text = page.read_text()
+        for line in ("title\tCoDriver", "text\tListening", "progress\tSmoothness: 6 out of 10\t60", "text\t23 min, 2 big stops",
+                     "text\t6 firm corners, the hardest 0.46 g", "text\tSmoothness before that: 8"):
+            self.assertIn(line + "\n", text)
+        self.assertNotIn("Not heard", text)
+        time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        service.wait(f"Mixed with music: {words('back_soon', 'k')}", 10)
+        self.until(lambda: "comfortable" in page.read_text(), 8)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     def test_a_paused_sentence_is_not_finished_later(self):
         self.mixer()

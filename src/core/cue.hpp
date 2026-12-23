@@ -13,6 +13,15 @@ enum Cue {
   kStart,
   kMorningStart,
   kNightStart,
+  // The same, when the day or the drives before are worth a word (memory.hpp).
+  kBackSoon,
+  kLongTime,
+  kBusyDay,
+  kChristmas,
+  kNewYear,
+  kHalloween,
+  kIndependence,
+  kThanksgiving,
   kOilWarm,
   kOilCold,  // high revs on cold oil
   kEngineHot,
@@ -26,6 +35,25 @@ enum Cue {
   kTwisty,  // one corner after the other
   kReverse,
   kMode,  // the driving mode was changed
+  // Parked: the stage report, by its score...
+  kReportTwo,
+  kReportThree,
+  kReportFour,
+  kReportFive,
+  kReportSix,
+  kReportSeven,
+  kReportEight,
+  kReportNine,
+  kReportTen,
+  // ...and then one of these.
+  kSmoother,
+  kRougher,
+  kSofterBrakes,
+  kHarderBrakes,
+  kLongestYet,
+  kTenthDrive,
+  kFiftiethDrive,
+  kHundredthDrive,
   kFinish,
   kLongFinish,
   // Conditions: they last, and wait for a quiet moment.

@@ -20,4 +20,4 @@ Raise `APP_SEQ` with every package you install, and keep the key out of the repo
 
 What he says is in `assets/voice/lines.txt`; `tools/make_voice.sh` makes the recordings. When he says it is in `src/core/codriver.cpp`: launches and braking from the speed, corners from the side acceleration. Moments, such as a corner, are said at once or not at all; conditions, such as traffic or low fuel, wait for a quiet moment. A sentence that fails to play does not count as said. A new line needs only a row in `lines.txt` and its recording.
 
-A better voice only replaces those files: 16 kHz mono IMA ADPCM in blocks of 256 bytes, which keeps 85 lines under 2.5 MB.
+A better voice only replaces those files: 16 kHz mono IMA ADPCM in blocks of 256 bytes, which takes about 8 KB a second.

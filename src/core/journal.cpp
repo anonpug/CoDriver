@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MPL-2.0
+#include "core/journal.hpp"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+namespace crew {
+
+void read_journal(const char* text, Journal* j) {
+  j->count = 0;
+  const char* end = text + strlen(text);
+  while (end > text && j->count < kJournalRows) {
+    const char* stop = end[-1] == '\n' ? end - 1 : end;
+    const char* begin = stop;
+    while (begin > text && begin[-1] != '\n') --begin;
+    end = begin;
+    char* words;
+    const long long seconds = strtoll(begin, &words, 10);
+    if (words == begin || *words != ' ' || words >= stop) continue;  // not a line of ours
+    const time_t at = static_cast<time_t>(seconds);
+    JournalRow& row = j->rows[j->count++];
+    memset(&row, 0, sizeof(row));
+    struct tm local;
+    snprintf(row.when, sizeof(row.when), "--:--");
+    if (localtime_r(&at, &local))
+      snprintf(row.when, sizeof(row.when), "%02d:%02d:%02d", local.tm_hour % 100, local.tm_min % 100, local.tm_sec % 100);
+    snprintf(row.text, sizeof(row.text), "%.*s", static_cast<int>(stop - words - 1), words + 1);
+  }
+}
+
+const char* spoken_text(Spoken how) {
+  switch (how) {
+    case kNotYet: return "Not yet";
+    case kAsNavigation: return "Navigation voice";
+    case kInTheMix: return "Mixed with music";
+    case kDropped: return "Dropped";
+    case kNoMixer: return "No sound path";
+    case kNoAnswer: return "No answer";
+  }
+  return "";
+}
+
+}  // namespace crew

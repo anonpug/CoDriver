@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 #include "app/voice.hpp"
 
+#include <string.h>
+
 namespace crew {
 
 namespace {
@@ -49,6 +51,28 @@ size_t VoiceReader::read(int16_t* out, size_t max) {
     if (++in_block_ == kBlockSamples) in_block_ = 0;
   }
   return n;
+}
+
+Mood mood_from(const char* setting) {
+  return !strcmp(setting, "hyped") ? kHyped : !strcmp(setting, "calm") ? kCalm : kCheeky;
+}
+
+size_t pick_line(const VoiceCue& cue, Mood mood, size_t last, uint32_t chance) {
+  size_t rare = 0, usual = 0;
+  for (size_t i = 0; i < cue.count; ++i)
+    if (cue.lines[i].moods & mood) ++(cue.lines[i].moods & kRare ? rare : usual);
+  const bool any = !usual && !rare;  // none for this mood: all but the rare ones will do
+  if (rare && (!usual || chance % 10 == 0)) {
+    size_t skip = chance / 10 % rare;
+    for (size_t i = 0; i < cue.count; ++i)
+      if ((cue.lines[i].moods & mood) && (cue.lines[i].moods & kRare) && !skip--) return i;
+  }
+  size_t skip = last || any ? 0 : chance / 10 % usual;
+  for (size_t k = 0; k < 2 * cue.count; ++k) {
+    const size_t i = (last + k) % cue.count;
+    if (!(cue.lines[i].moods & kRare) && (any || (cue.lines[i].moods & mood)) && !skip--) return i;
+  }
+  return 0;
 }
 
 void voice_wave(const VoiceLine& line, uint8_t* out, size_t count) {

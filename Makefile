@@ -30,10 +30,10 @@ NBT_SDK_BUILD_DIR := $(abspath $(BUILD_DIR))/sdk
 include $(NBT_SDK_DIR)/nbt-sdk.mk
 stamp = $(OBJ_DIR)/$(1).stamp
 
-CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp
+CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp src/core/memory.cpp src/core/journal.cpp
 VOICE_SRC := $(BUILD_DIR)/gen/voice.cpp
 VOICE := assets/voice/lines.txt $(wildcard assets/voice/*.wav)
-APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/screen.cpp src/app/paint.cpp src/main.cpp $(VOICE_SRC)
+APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/phone.cpp src/app/screen.cpp src/app/paint.cpp src/main.cpp $(VOICE_SRC)
 
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 WARN := -std=c++11 -O2 -Wall -Wextra -Werror -Wno-format-truncation -fno-exceptions -fno-rtti

@@ -31,13 +31,12 @@ const uint64_t kGapMs = 2000;  // no look at the car for this long: start anew
 const uint64_t kParkedMs = kMinute, kRestMs = 10 * kMinute;
 const uint64_t kFailedMs = kMinute;  // no way to the speakers
 const uint64_t kCutShortMs = 10000;  // something else took the sound for a moment
-const uint64_t kHoldMs = 10000;
+const uint64_t kHoldMs = 10000, kClosingMs = 25000;  // the second after the first and its answer
 const uint64_t kModeSettledMs = 10000;  // the car waking up sets its mode too
 
 /* A drive's first or last words: worth saying a little late. */
 bool frames_drive(Cue cue) {
-  return cue == kStart || cue == kMorningStart || cue == kNightStart || cue == kFinish ||
-         cue == kLongFinish;
+  return (cue >= kStart && cue <= kThanksgiving) || (cue >= kReportTwo && cue <= kLongFinish);
 }
 
 /* How long until the same thing is said again; 0: whenever it happens. */
@@ -69,8 +68,8 @@ Talk talk_from(const char* setting) {
 }
 
 Codriver::Codriver()
-    : talk_(kTalkNormal), hour_(-1), past_count_(0), last_at_(0), said_at_(0), parked_(true),
-      said_(false), quiet_(false), mute_until_(0), held_(kCueCount), held_since_(0), still_since_(0), rolling_since_(0),
+    : talk_(kTalkNormal), hour_(-1), greeting_(kCueCount), past_count_(0), last_at_(0), said_at_(0), parked_(true),
+      said_(false), quiet_(false), mute_until_(0), held_(kCueCount), closing_(kCueCount), held_until_(0), still_since_(0), rolling_since_(0),
       still_(false), rolling_(false),
       braking_(false), brake_seen_(false), turning_(false), turn_peak_(0), turn_since_(0),
       pushing_(false), push_seen_(false), reversing_(false), stopped_(false), waited_(false), rested_(false), has_park_(false),
@@ -91,9 +90,9 @@ bool Codriver::wanted(Cue cue) const {
   return talk_ != kTalkWarnings || urgent(cue) || cue == kLowFuel || cue == kFreezing;
 }
 
-void Codriver::hold(Cue cue, uint64_t now) {
+void Codriver::hold(Cue cue, uint64_t now, uint64_t ms) {
   held_ = cue;
-  held_since_ = now;
+  held_until_ = now + ms;
 }
 
 Cue Codriver::sample(const Reading* readings, uint64_t now, bool busy) {
@@ -101,7 +100,7 @@ Cue Codriver::sample(const Reading* readings, uint64_t now, bool busy) {
   // long gone. A drive's first and last words wait a little, a condition longer.
   const Cue at_once = moment(readings, now);
   const Cue lasting = condition(readings, now);
-  if (now - held_since_ > kHoldMs) held_ = kCueCount;
+  if (now > held_until_) held_ = closing_ = kCueCount;
   if (busy || !has_room(now)) return kCueCount;
   const uint64_t gap = talk_ == kTalkOften ? 8000 : talk_ == kTalkRarely ? 90000 : 25000;
   // "Off we go" comes before "good launch".
@@ -135,7 +134,13 @@ bool Codriver::too_soon(Cue cue, uint64_t now) const {
 
 /* What is not to be said twice about the same thing. */
 void Codriver::said(Cue cue) {
-  if (cue == held_) held_ = kCueCount;
+  if (cue == held_) {
+    held_ = kCueCount;
+    if (closing_ != kCueCount && cue >= kReportTwo && cue <= kReportTen) {
+      hold(closing_, said_at_, kClosingMs);
+      closing_ = kCueCount;
+    }
+  }
   if (cue == kTwisty) corners_.clear();
   if (cue == kTraffic) stops_.clear();
   if (cue == kWaiting) waited_ = true;
@@ -166,6 +171,7 @@ void Codriver::start_anew(bool new_drive) {
 
 void Codriver::start_drive() {
   parked_ = false;
+  held_ = closing_ = kCueCount;
   memset(&trip_, 0, sizeof(trip_));
   moving_ms_ = driving_ms_ = smooth_ms_ = 0;
   hours_said_ = 0;
@@ -180,6 +186,7 @@ void Codriver::end_drive() {
   quiet_ = false;
   trip_.driving_ms = driving_ms_;
   trip_.moving_ms = moving_ms_;
+  trip_.score = score();
   done_ = trip_;  // a copy: the next drive can begin before this one is taken
   trip_over_ = true;
 }
@@ -201,7 +208,17 @@ void Codriver::note_extremes(const Reading* r) {
   }
 }
 
+/* What shakes a passenger, against the time on the move. Speed has no part in
+ * it, and firm corners a small one: some roads are made of them. */
+int Codriver::score() const {
+  if (moving_ms_ < kStageMs) return -1;
+  const double shaken = 1.5 * trip_.stops + trip_.launches + trip_.pushes + trip_.big_corners + 0.3 * trip_.corners;
+  const double score = 10 - shaken * 10 / (static_cast<double>(moving_ms_) / kMinute + 5);
+  return score < 2 ? 2 : static_cast<int>(score + 0.5);
+}
+
 Cue Codriver::start_cue() const {
+  if (greeting_ != kCueCount) return greeting_;
   if (hour_ >= 21 || (hour_ >= 0 && hour_ < 5)) return kNightStart;
   return hour_ >= 5 && hour_ < 9 ? kMorningStart : kStart;
 }
@@ -237,7 +254,7 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   rested_ = park;
   if (parked_ && speed >= kRolling && !backwards) {
     start_drive();
-    hold(start_cue(), now);
+    hold(start_cue(), now, kHoldMs);
   }
   // Without a Park, standing still is all there is to tell a parked car by.
   const bool rests = park || ((!r[kGear].known || !has_park_) && speed <= kStill);
@@ -264,6 +281,9 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   if (!parked_) {
     note_extremes(r);
     if (pace == kBrake) ++trip_.stops;
+    if (pace == kLaunch) ++trip_.launches;
+    if (pace == kPush) ++trip_.pushes;
+    if (corner == kBigCorner) ++trip_.big_corners;
     if (corner != kCueCount) ++trip_.corners;
   }
   if (corner != kCueCount) {
@@ -278,9 +298,13 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
     stops_.clear();
   }
   if (!parked_ && park && moving_ms_ >= kStageMs) {
+    const bool quiet = quiet_;
     const Cue last_words = moving_ms_ >= kLongStageMs ? kLongFinish : kFinish;
-    if (!quiet_) hold(last_words, now);
     end_drive();
+    if (!quiet) {
+      hold(static_cast<Cue>(kReportTwo + done_.score - 2), now, kHoldMs);
+      closing_ = talk_ == kTalkRarely ? kCueCount : last_words;
+    }
   } else if (rested_long) {  // too short a drive for last words
     end_drive();
   }

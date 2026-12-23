@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "core/memory.hpp"
 #include "core/readings.hpp"
 #include "nbt/app/car_data.hpp"
 
@@ -13,7 +14,7 @@ namespace crew {
  * second. */
 class Car {
  public:
-  Car() : granted_(false), period_(1000), at_(0), slow_at_(0), news_at_(0), hour_(-1) {
+  Car() : granted_(false), period_(1000), at_(0), slow_at_(0), news_at_(0), time_(), hour_(-1) {
     memset(sequence_, 0, sizeof(sequence_));
     memset(readings_, 0, sizeof(readings_));
     memset(text_, 0, sizeof(text_));
@@ -29,9 +30,10 @@ class Car {
     if (all) {
       slow_at_ = now;
       char text[201];
-      double hour;
-      const bool told = data_.read("vehicle.time", text, sizeof(text), NULL) && json_number(text, "hour", &hour);
-      hour_ = told && hour >= 0 && hour < 24 ? static_cast<int>(hour) : -1;
+      const bool told = data_.read("vehicle.time", text, sizeof(text), NULL);
+      time_ = take_time(told ? text : NULL);
+      double hour;  // some cars may give the hour without a date
+      hour_ = told && json_number(text, "hour", &hour) && hour >= 0 && hour < 24 ? static_cast<int>(hour) : -1;
     }
     for (int i = 0; i < kReadingCount; ++i) {
       if (!all && !changes_fast(i)) continue;
@@ -50,6 +52,7 @@ class Car {
   /* The hour on the car's clock, -1 when it gives none. The head unit's own
    * clock may be in another time zone. */
   int hour() const { return hour_; }
+  const CarTime& time() const { return time_; }
   const Reading& reading(int id) const { return readings_[id]; }
   const Reading* readings() const { return readings_; }
   /* The car's own words, "" for none. */
@@ -62,6 +65,7 @@ class Car {
   unsigned period_;
   uint64_t at_, slow_at_, news_at_;
   uint64_t sequence_[kReadingCount];
+  CarTime time_;
   int hour_;
   Reading readings_[kReadingCount];
   char text_[kReadingCount][201];

@@ -9,7 +9,8 @@
 #include "app/speaker.hpp"
 #include "app/view.hpp"
 #include "core/codriver.hpp"
-#include "core/link.hpp"
+#include "core/journal.hpp"
+#include "core/memory.hpp"
 
 namespace crew {
 
@@ -46,15 +47,9 @@ struct Shown {
 /* Each fills all of `view`; `focus` is the slot the cursor is on. */
 void view_home(const Shown& shown, size_t focus, View* view);
 void view_test(const Shown& shown, size_t focus, View* view);
-void view_drive(const DriveRecord& drive, View* view);
+/* The last of `memory`'s, which has one. */
+void view_drive(const Memory& memory, View* view);
 
-/* The journal's lines, the newest first. */
-struct Journal {
-  JournalRow rows[kJournalRows];
-  size_t count;
-};
-/* `text`: Link::tail()'s. */
-void read_journal(const char* text, Journal* journal);
 void view_journal(const Journal& journal, size_t focus, View* view);
 
 }  // namespace crew

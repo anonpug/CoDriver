@@ -1,101 +1,308 @@
-# What the co-driver says: <cue>_<number>|<words>. A cue's lines take turns.
-# After a change: tools/make_voice.sh. The cues are src/core/cue.hpp's.
-radio_check_1|Co-driver here. Radio check. If you can hear me, we're in business.
-background_1|Still here. Did you really think the maps would shut me up?
+# What the co-driver says: <cue>_<number>|<moods>|<words>. The moods (the setting
+# "mood") a line is for: c cheeky, h hyped, k calm; r: rare, one time in ten. The
+# lines of a cue and mood take turns. The cues are src/core/cue.hpp's.
+# No line urges on, or claims to know the road ahead.
+# After a change: tools/make_voice.sh.
+
+# Sound checks
+radio_check_1|ch|Co-driver here! Radio check! If you can hear me, it's too late to swap me!
+radio_check_2|k|Co-driver here. Radio check. If you can hear me, we're in business.
+background_1|ch|Still here! Did you really think the maps would shut me up?
+background_2|k|Still here. Did you really think the maps would shut me up?
 
 # Setting off: by day, in the morning, at night
-start_1|Belts on? Notes open? Off we go.
-start_2|Three, two, one. And we're rolling.
-start_3|Right. You do the pedals, I'll do the talking.
-start_4|Helmet on. Sandwiches packed. Let's go.
-start_5|New stage. I brought snacks this time.
-morning_start_1|Morning! No coffee for me, I've seen you drive.
-morning_start_2|Early stage today. My eyes are open. Are yours?
-morning_start_3|Good morning. Gently, please. I've just had breakfast.
-night_start_1|Night stage. Lights on, eyes wide.
-night_start_2|It's dark out there. I'll be the brave one.
-night_start_3|Night stage. Watch out for deer. They never read the notes.
+start_1|ch|Belts tight! Helmet on! I've said goodbye to my family! Let's go!
+start_2|ch|Three, two, one! And we're off! I forgot my notes!
+start_3|ch|You do the pedals, I'll do the screaming! Deal?
+start_4|ch|Here we go! I've packed snacks, spanners and a clean pair of pants!
+start_5|ch|New stage! Same seat! Same questionable life choices!
+start_6|ch|Radio's on! Belts are on! My lucky pants are on! Drive!
+start_7|c|Off we go! If anyone asks, I'm a trained professional!
+start_8|h|Lights out! And away we go! What a moment this is!
+start_9|h|Here we go! Here we go! Here we go! I've waited all day for this!
+start_10|cr|Before we start, I should mention I get car sick! Too late! Go!
+start_11|cr|Fun fact! I got this job by winning a raffle! Off we go!
+start_12|k|Belts on? Notes open? Off we go.
+start_13|k|Three, two, one. And we're rolling.
+start_14|k|Right. You do the pedals, I'll do the talking.
+start_15|k|Helmet on. Sandwiches packed. Let's go.
+start_16|k|New stage. I brought snacks this time.
+morning_start_1|ch|Good morning! I've had four coffees and I can hear colours!
+morning_start_2|ch|Morning! One of us is awake! I really hope it's you!
+morning_start_3|ch|Early start! Gently, please! My breakfast hasn't settled!
+morning_start_4|h|Good morning race fans! What a day for it!
+morning_start_5|c|It's morning! My eyes are open! That's all I can promise!
+morning_start_6|k|Morning! No coffee for me, I've seen you drive.
+morning_start_7|k|Early stage today. My eyes are open. Are yours?
+morning_start_8|k|Good morning. Gently, please. I've just had breakfast.
+night_start_1|ch|Night stage! Lights on! I'm not scared, you're scared!
+night_start_2|ch|It's pitch black out there! Hold my hand! Actually, no, hold the wheel!
+night_start_3|ch|Night stage! If you see two eyes in the road, that's a deer! Or my ex!
+night_start_4|h|Under the lights! This is what we live for!
+night_start_5|c|It's so dark out here! Is that my hand? Hello, hand!
+night_start_6|k|Night stage. Lights on, eyes wide.
+night_start_7|k|It's dark out there. I'll be the brave one.
+night_start_8|k|Night stage. Watch out for deer. They never read the notes.
 
-# The oil and the engine
-oil_warm_1|Oil's warm. Right then. That's one of us warmed up.
-oil_warm_2|Oil's up to temperature. It took its time, like my gran.
-oil_warm_3|Oil's warm. The engine says thank you for waiting.
-oil_cold_1|Easy! The oil's still cold.
-oil_cold_2|Cold oil and big revs. What did this engine ever do to you?
-oil_cold_3|Patience! Let the oil wake up first.
-engine_hot_1|This one's no joke. The engine looks hot. Ease off and check your gauges.
-oil_hot_1|No joke now. The oil's getting hot. Take it easy for a few miles.
-oil_hot_2|The oil is hot. Ease off, and let it cool down.
-high_revs_1|Oh, listen to that. Better than the radio.
-high_revs_2|That was loud. The sheep are looking at us.
-high_revs_3|She's singing! I nearly joined in.
+# Setting off, and he remembers the drives before (core/memory.hpp)
+back_soon_1|ch|Back already? I hadn't even taken my helmet off!
+back_soon_2|c|You again! Did you forget something? Was it me?
+back_soon_3|k|That was quick. I was just getting comfortable.
+long_time_1|ch|You're back! I thought you'd sold me! Never leave me again!
+long_time_2|c|It's been days! I've been talking to the glovebox! It's a terrible listener!
+long_time_3|k|Ah, there you are. It's been a few days.
+busy_day_1|ch|Out again? We've been busy today! Do I get overtime?
+busy_day_2|k|Another one today. We're putting in the hours.
+
+# The first drive of a special day
+christmas_1|ch|Merry Christmas! I asked for a longer seat belt! Let's go!
+christmas_2|c|Ho, ho, hold on! It's Christmas! Sleigh is in gear!
+christmas_3|k|Merry Christmas. Gently now, I'm full of pudding.
+new_year_1|ch|Happy New Year! My resolution is to scream less! Starting tomorrow!
+new_year_2|k|Happy New Year. Same seat, same driver. I'm glad.
+halloween_1|ch|Happy Halloween! I've come as a terrified passenger! It's not a costume!
+halloween_2|k|Happy Halloween. Watch for little ghosts crossing the road.
+independence_1|ch|Happy Fourth of July! If you hear a bang, it's fireworks! I hope!
+independence_2|k|Happy Fourth of July. Save me a hot dog.
+thanksgiving_1|ch|Happy Thanksgiving! I'm thankful for seat belts! And you! But mostly seat belts!
+thanksgiving_2|k|Happy Thanksgiving. I'm thankful for good brakes.
+
+# The oil and the engine. The hot ones are no jokes in any mood
+oil_warm_1|ch|Oil's warm! Finally! I've had baths that heated up quicker!
+oil_warm_2|ch|Oil's up to temperature! It's a miracle! Somebody ring the bell!
+oil_warm_3|ch|Oil's warm! The engine loves you! It told me!
+oil_warm_4|h|Oil's up to temperature! We are good to go!
+oil_warm_5|k|Oil's warm. Right then. That's one of us warmed up.
+oil_warm_6|k|Oil's up to temperature. It took its time, like my gran.
+oil_warm_7|k|Oil's warm. The engine says thank you for waiting.
+oil_cold_1|ch|Whoa, whoa, whoa! The oil's still cold!
+oil_cold_2|ch|Cold oil! Cold oil! You don't sprint straight out of bed, do you?
+oil_cold_3|ch|Easy! That oil's still thick as custard!
+oil_cold_4|h|Hold on! The oil's still cold! Give her a minute!
+oil_cold_5|k|Easy! The oil's still cold.
+oil_cold_6|k|Cold oil and big revs. What did this engine ever do to you?
+oil_cold_7|k|Patience! Let the oil wake up first.
+engine_hot_1|chk|This one's no joke. The engine looks hot. Ease off and check your gauges.
+oil_hot_1|chk|No joke now. The oil's getting hot. Take it easy for a few miles.
+oil_hot_2|chk|The oil is hot. Ease off, and let it cool down.
+high_revs_1|ch|Oh, listen to that! That's my new ringtone!
+high_revs_2|ch|What a noise! Every dog in town just stood up!
+high_revs_3|ch|She's singing! I'm crying! It's beautiful!
+high_revs_4|h|Oh, listen to that engine! What a sound! What a sound!
+high_revs_5|cr|That noise! I'm going to need a new pair of trousers!
+high_revs_6|k|Oh, listen to that. Better than the radio.
+high_revs_7|k|That was loud. The sheep are looking at us.
+high_revs_8|k|She's singing! I nearly joined in.
 
 # Speed changes
-launch_1|Ha! Good launch. I think my lunch is still back there.
-launch_2|Blimey! Warn me next time.
-launch_3|Well, that woke me up.
-launch_4|And we're away! I've dropped my pencil.
-launch_5|My neck felt that one.
-push_1|Oh, hello! Where did that come from?
-push_2|Are we late for something?
-push_3|There go my notes. Out the window.
-brake_1|Whoa! Big stop. I've just swallowed my pace notes.
-brake_2|Well, the brakes work. Good to know.
-brake_3|Easy! I've only got the one neck.
-brake_4|I've left a face print on the windscreen.
-brake_5|My foot was braking too. It didn't help.
+launch_1|ch|Woah! What a launch! My eyebrows are still back at the lights!
+launch_2|ch|Blimey! Warn me next time! I was drinking!
+launch_3|ch|Hello! I think I just met my own spine!
+launch_4|ch|And we're away! My hat isn't, but we are!
+launch_5|ch|Oh my word! I've swallowed my gum!
+launch_6|h|And they're away! What a start! What a start!
+launch_7|h|Off the line like a rocket! Oh, that was special!
+launch_8|ch|My stomach will be joining us in about ten minutes!
+launch_9|cr|That launch just turned my sandwich into soup!
+launch_10|k|Ha! Good launch. I think my lunch is still back there.
+launch_11|k|Blimey! Warn me next time.
+launch_12|k|Well, that woke me up.
+launch_13|k|And we're away! I've dropped my pencil.
+launch_14|k|My neck felt that one.
+push_1|ch|Oh, hello! Who woke you up?
+push_2|ch|Where are we going? Is there cake?
+push_3|ch|There go my notes! Straight out the window! Three weeks of work!
+push_4|h|Oh, here we go! Now we're moving!
+push_5|ch|Steady on! My moustache is on the back seat! I don't even have a moustache!
+push_6|k|Oh, hello! Where did that come from?
+push_7|k|Are we late for something?
+push_8|k|There go my notes. Out the window.
+brake_1|ch|Massive stop! I have just met my breakfast again!
+brake_2|ch|The brakes work! I repeat, the brakes work!
+brake_3|ch|Ooft! My eyeballs just touched the windscreen!
+brake_4|ch|Big stop! My seat belt and I are now engaged!
+brake_5|ch|I was braking too! With both feet! And there's no pedal here!
+brake_6|h|Big stop! Big, big stop! And she holds it!
+brake_7|ch|Wow! Everything in my pockets is now in the glovebox!
+brake_8|c|My sat nav, my sandwich and my dignity! All on the floor!
+brake_9|cr|That stop was so hard I remembered my first pet's name!
+brake_10|k|Whoa! Big stop. I've just swallowed my pace notes.
+brake_11|k|Well, the brakes work. Good to know.
+brake_12|k|Easy! I've only got the one neck.
+brake_13|k|I've left a face print on the windscreen.
+brake_14|k|My foot was braking too. It didn't help.
 
 # Corners
-corner_1|Tidy corner. I'm writing that one down.
-corner_2|Lovely line. I barely spilled my tea.
-corner_3|Nice and neat. On to the next one.
-corner_4|Good corner. I'd have done it better, of course.
-corner_5|Smooth in, smooth out. Who taught you that?
-big_corner_1|Steady! My helmet's stuck to the window.
-big_corner_2|That was a lot of corner. Breathe.
-big_corner_3|Careful! I'd quite like to finish this stage.
-big_corner_4|I saw my whole life there. Some of it was good.
-twisty_1|Now that was what I call a road. My notes are in knots.
-twisty_2|Left, right, left, right. I've lost my place in the notes.
-twisty_3|So many corners. I need a biscuit.
+corner_1|ch|Oh, that was gorgeous! What a corner! I want that one framed!
+corner_2|ch|Lovely line! I barely spilled my tea! Barely!
+corner_3|ch|Smooth! Who are you, and where's my normal driver?
+corner_4|ch|Get in! That corner deserves its own trophy!
+corner_5|ch|Perfect! I'm telling everyone that was my idea!
+corner_6|h|Oh, that is beautiful! Absolutely beautiful!
+corner_7|h|Look at that! Right on the line! Textbook!
+corner_8|ch|Lovely! That corner sends its regards!
+corner_9|c|Corner done! I only closed one eye that time!
+corner_10|cr|Ten out of ten! The hedgehog on the kerb gave it a nine!
+corner_11|k|Tidy corner. I'm writing that one down.
+corner_12|k|Lovely line. I barely spilled my tea.
+corner_13|k|Nice and neat. On to the next one.
+corner_14|k|Good corner. I'd have done it better, of course.
+corner_15|k|Smooth in, smooth out. Who taught you that?
+big_corner_1|ch|Woah! My face is stuck to the window! Peel me off!
+big_corner_2|ch|That was so much corner! I need a lie down!
+big_corner_3|ch|Easy, easy! My mum is watching this one!
+big_corner_4|ch|I saw my whole life! It was mostly this passenger seat!
+big_corner_5|h|Oh my goodness! Hold on to your hats!
+big_corner_6|ch|Woah, easy! My left ear is now my right ear!
+big_corner_7|c|Easy! That one rearranged my organs! Alphabetically!
+big_corner_8|k|Steady! My helmet's stuck to the window.
+big_corner_9|k|That was a lot of corner. Breathe.
+big_corner_10|k|Careful! I'd quite like to finish this stage.
+big_corner_11|k|I saw my whole life there. Some of it was good.
+twisty_1|ch|What a road! My notes are now origami!
+twisty_2|ch|Left! Right! Left! Right! I've no idea! I'm just shouting!
+twisty_3|ch|So many corners! My lunch has done two extra laps!
+twisty_4|h|One after another after another! What a road this is!
+twisty_5|c|My notes just say wiggly! Very, very wiggly!
+twisty_6|k|Now that was what I call a road. My notes are in knots.
+twisty_7|k|Left, right, left, right. I've lost my place in the notes.
+twisty_8|k|So many corners. I need a biscuit.
 
 # Nothing much going on
-smooth_1|Smooth as butter. Are you feeling all right?
-smooth_2|Lovely and smooth. I might have a wee nap.
-smooth_3|Five calm minutes. Who are you, and what have you done with my driver?
-smooth_4|Beautifully smooth. My tea is still in the cup.
-cruise_1|That was a long straight. I've run out of things to say.
-cruise_2|Straight on. And straight on. I trained for years for this.
-cruise_3|I spy, with my little eye, something beginning with R. It's road.
-traffic_1|Traffic. The slowest stage of the season.
-traffic_2|Stop. Go. Stop. My granny's winning this rally.
-traffic_3|We'll lose no time here. Nobody's moving.
-waiting_1|Still waiting. I could have changed a wheel by now.
-waiting_2|Is this a stop, or have we moved in?
-waiting_3|Take your time, traffic light. We've only got a rally to win.
+smooth_1|ch|Smooth as butter! Are you feeling all right?
+smooth_2|ch|This is so smooth I could do my own eyeliner!
+smooth_3|ch|Five calm minutes! Blink twice if you've been kidnapped!
+smooth_4|ch|Oh, that's silky! I've finally opened my sandwich!
+smooth_5|h|Silky! Absolutely silky! You could pour a cup of tea in here!
+smooth_6|c|So smooth! I've painted all my nails! Do you like them?
+smooth_7|cr|It's so calm I just did my taxes! I owe you four pounds!
+smooth_8|k|Smooth as butter. Are you feeling all right?
+smooth_9|k|Lovely and smooth. I might have a wee nap.
+smooth_10|k|Five calm minutes. Who are you, and what have you done with my driver?
+smooth_11|k|Beautifully smooth. My tea is still in the cup.
+cruise_1|ch|Straight on! Straight on! Still straight! I trained years for this!
+cruise_2|ch|What a straight! I've named all the lamp posts! That one was Gary!
+cruise_3|ch|I spy, with my little eye, something beginning with R! It's road! It's always road!
+cruise_4|h|Steady as a rock! What a cruise this is!
+cruise_5|c|Still going straight! I've started a podcast! You're the only guest!
+cruise_6|k|That was a long straight. I've run out of things to say.
+cruise_7|k|Straight on. And straight on. I trained for years for this.
+cruise_8|k|I spy, with my little eye, something beginning with R. It's road.
+traffic_1|ch|Stuck in traffic! We are being overtaken by a man with a sandwich!
+traffic_2|ch|Go! Stop! Go! Stop! My granny is winning this rally! On foot!
+traffic_3|ch|Nobody is moving! This isn't a stage, it's a car park!
+traffic_4|h|Traffic! Oh no! The field is all bunched up!
+traffic_5|c|Traffic! That snail just waved at us! Wave back, it's polite!
+traffic_6|cr|I've been in this jam so long I've got my own parking space!
+traffic_7|k|Traffic. The slowest stage of the season.
+traffic_8|k|Stop. Go. Stop. My granny's winning this rally.
+traffic_9|k|We'll lose no time here. Nobody's moving.
+waiting_1|ch|Still red! I've grown a beard! I've shaved it off!
+waiting_2|ch|Is this light broken? I've read my notes twice! They're terrible!
+waiting_3|ch|We live here now! I'll put some curtains up!
+waiting_4|h|Still red! The crowd is on its feet! Mostly from boredom!
+waiting_5|c|Any day now, traffic light! I'm not getting any prettier!
+waiting_6|k|Still waiting. I could have changed a wheel by now.
+waiting_7|k|Is this a stop, or have we moved in?
+waiting_8|k|Take your time, traffic light. We've only got a rally to win.
 
 # The car and the day
-reverse_1|Reverse? The stage goes the other way.
-reverse_2|Going backwards. Bold strategy.
-reverse_3|Backing up. Look behind you, I can't see a thing.
-mode_1|Ooh, you pressed a button. What are we up to?
-mode_2|New mode. Same driver, though.
-mode_3|Different settings. I'll tighten my belts.
-low_fuel_1|Fuel's getting low. I am not pushing.
-low_fuel_2|We're low on fuel. Next service stop, please. And crisps.
-low_fuel_3|The tank's nearly dry. Rallies have been lost this way.
-freezing_1|It's near freezing. Could be ice. Be gentle.
-freezing_2|Cold out there. Watch for ice, especially on bridges.
-hot_day_1|It's roasting outside. I'm melting into this seat.
-hot_day_2|Hot day. Keep some water in the car, for me.
-long_drive_1|That's another hour done. Fancy a wee break?
-long_drive_2|Another hour gone. My legs have gone too. Let's stop soon.
+reverse_1|ch|Reverse? The stage goes the other way! I have it in writing!
+reverse_2|ch|Going backwards! Bold strategy! I love it!
+reverse_3|ch|Backing up! Look behind you! I'm only good at forwards!
+reverse_4|h|And they're going backwards! Did not see that coming!
+reverse_5|c|Reverse! Beep! Beep! Beep! I do that for free!
+reverse_6|k|Reverse? The stage goes the other way.
+reverse_7|k|Going backwards. Bold strategy.
+reverse_8|k|Backing up. Look behind you, I can't see a thing.
+mode_1|ch|Ooh! You pressed a button! What does it do? Tell me everything!
+mode_2|ch|New mode! Same driver! Fingers crossed!
+mode_3|ch|New settings! Shall I hold on to something?
+mode_4|h|New mode! Something's changed! I can feel it!
+mode_5|c|You pressed the button! I've been told never to press the button!
+mode_6|k|Ooh, you pressed a button. What are we up to?
+mode_7|k|New mode. Same driver, though.
+mode_8|k|Different settings. I'll tighten my belts.
+low_fuel_1|ch|Fuel's low! I am not pushing! I have tiny arms!
+low_fuel_2|ch|Low fuel! Next stop, please! And get me a pasty!
+low_fuel_3|ch|Fuel is low! She's running on fumes and optimism!
+low_fuel_4|h|Fuel is low! It's time to box! Box, box!
+low_fuel_5|c|Fuel is low! I'd offer mine, but it's mostly tea!
+low_fuel_6|k|Fuel's getting low. I am not pushing.
+low_fuel_7|k|We're low on fuel. Next service stop, please. And crisps.
+low_fuel_8|k|The tank's nearly dry. Rallies have been lost this way.
+freezing_1|ch|It's near freezing. Could be ice. Be gentle. I'm very fragile.
+freezing_2|ch|It's cold out there. Watch for ice, especially on bridges.
+freezing_3|c|It's freezing out there. Watch for ice. My nose has already gone.
+freezing_4|k|It's near freezing. Could be ice. Be gentle.
+freezing_5|k|Cold out there. Watch for ice, especially on bridges.
+hot_day_1|ch|It's roasting outside! I'm eighty percent soup in this suit!
+hot_day_2|ch|It's so hot out there! My ice cream lasted four seconds!
+hot_day_3|c|It's so hot, the seat and I have become one!
+hot_day_4|k|It's roasting outside. I'm melting into this seat.
+hot_day_5|k|Hot day. Keep some water in the car, for me.
+long_drive_1|ch|That's another hour! My bladder has filed a complaint! Fancy a break?
+long_drive_2|ch|Another hour done! I can't feel my legs! Let's stop soon!
+long_drive_3|c|Another hour! I've run out of songs, snacks and secrets! Break time?
+long_drive_4|k|That's another hour done. Fancy a wee break?
+long_drive_5|k|Another hour gone. My legs have gone too. Let's stop soon.
 
-# Parked
-finish_1|Stage complete. Nobody cried. Good work.
-finish_2|And stop. Crew's alive, car's in one piece. I'll take it.
-finish_3|Finish line! I'd open the champagne, but it's a nice interior.
-finish_4|Stage done. I'll go and tell the others we won.
-finish_5|We've arrived. I only closed my eyes twice.
-long_finish_1|What a stage. I can't feel my backside.
-long_finish_2|End of a long one. Well driven. Go and stretch your legs.
+# Parked: the stage report, by its score out of ten
+report_two_1|ch|Two out of ten! I aged nine years! Nine!
+report_two_2|k|Two out of ten. I've felt smoother gravel.
+report_three_1|ch|Three out of ten! My neck is pressing charges!
+report_three_2|k|Three out of ten. The brakes send their regards.
+report_four_1|ch|Four out of ten! My tea is on the ceiling! How is it on the ceiling?
+report_four_2|k|Four out of ten. A bit of a tumble dryer, that one.
+report_five_1|ch|Five out of ten! Half ballet, half bumper cars!
+report_five_2|k|Five out of ten. Right down the middle.
+report_six_1|ch|Six out of ten! Not bad! I only screamed twice!
+report_six_2|k|Six out of ten. Perfectly decent. I've had worse taxis.
+report_seven_1|ch|Seven out of ten! Smooth! My lunch stayed down! Mostly!
+report_seven_2|k|Seven out of ten. Nicely done.
+report_eight_1|ch|Eight out of ten! Gorgeous drive! I'd get back in! Willingly!
+report_eight_2|k|Eight out of ten. Very smooth. Very civilised.
+report_nine_1|ch|Nine out of ten! That was butter! Warm butter on hot toast!
+report_nine_2|k|Nine out of ten. I barely noticed we'd moved.
+report_ten_1|ch|Ten out of ten! Perfect! I'm crying! These are happy tears!
+report_ten_2|h|Ten out of ten! Perfection! Ladies and gentlemen, that is how it's done!
+report_ten_3|k|Ten out of ten. I have no notes. And I'm the one with the notes.
+
+# Parked: against the drives before
+smoother_1|ch|And that's smoother than last time! Who's been practising?
+smoother_2|c|Smoother than your last few! My chiropractor will be furious!
+smoother_3|k|Smoother than your last few drives. I noticed.
+rougher_1|ch|That was wilder than your last few! Did somebody steal your parking space?
+rougher_2|c|A bit rougher than usual! Do you want to talk about it?
+rougher_3|k|A little rougher than your last few. We all have those days.
+softer_brakes_1|ch|You braked so softly this time! My forehead says thank you!
+softer_brakes_2|k|Softer on the brakes than your last few. Much obliged.
+harder_brakes_1|ch|More big stops than usual! I've got the seat belt printed on my chest!
+harder_brakes_2|k|More hard stops than your last few. Leave a bit more room, eh?
+longest_yet_1|ch|That's our longest drive yet! We've basically emigrated!
+longest_yet_2|k|Our longest drive so far. I've grown rather fond of this seat.
+tenth_drive_1|chk|That's ten drives together! I got you a card! It's imaginary!
+fiftieth_drive_1|chk|Fifty drives together! I've told my mum about you!
+hundredth_drive_1|chk|One hundred drives! One hundred! We should get matching jackets!
+
+# Parked: and otherwise
+finish_1|ch|And that's the finish! We're alive! I owe my mum a phone call!
+finish_2|ch|Stage complete! Nobody cried! Well, nobody else cried!
+finish_3|ch|We made it! Spray the champagne! Not on the seats!
+finish_4|ch|Finished! I'm telling everyone we won! Don't you dare correct me!
+finish_5|ch|We've arrived! I only screamed on the inside!
+finish_6|h|And that is the end of the stage! What a drive that was!
+finish_7|ch|We've stopped! The world is still moving! That's normal, right?
+finish_8|c|All done! Please leave a review! Five stars or I cry!
+finish_9|cr|Finish line! I'd get out, but I've forgotten how doors work!
+finish_10|k|Stage complete. Nobody cried. Good work.
+finish_11|k|And stop. Crew's alive, car's in one piece. I'll take it.
+finish_12|k|Finish line! I'd open the champagne, but it's a nice interior.
+finish_13|k|Stage done. I'll go and tell the others we won.
+finish_14|k|We've arrived. I only closed my eyes twice.
+long_finish_1|ch|What a stage! My backside went numb an hour ago!
+long_finish_2|ch|That was a long one! Well driven! Now help me out of this seat!
+long_finish_3|c|We made it! What year is it? Who's president?
+long_finish_4|h|What an epic! What a journey! They'll sing songs about this one!
+long_finish_5|k|What a stage. I can't feel my backside.
+long_finish_6|k|End of a long one. Well driven. Go and stretch your legs.

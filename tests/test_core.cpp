@@ -6,7 +6,9 @@
 
 #include "app/voice.hpp"
 #include "core/codriver.hpp"
+#include "core/journal.hpp"
 #include "core/link.hpp"
+#include "core/memory.hpp"
 #include "core/readings.hpp"
 
 #define CHECK(x) \
@@ -87,6 +89,11 @@ struct Drive {
       set(kSpeed, static_cast<int>(from + (speed - from) * i / steps));
       run(0.2);
     }
+  }
+  int reports() const {
+    int n = 0;
+    for (int i = kReportTwo; i <= kReportTen; ++i) n += said[i];
+    return n;
   }
   int total() const {
     int n = 0;
@@ -196,7 +203,8 @@ static void driving() {
     CHECK(!d.codriver.take_trip(&trip));
     d.set(kGear, 3);
     d.run(20);
-    CHECK(d.said[kFinish] == 1 && d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    CHECK(d.said[kReportTen] == 1 && d.said[kFinish] == 1 && d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    CHECK(trip.score == 10);
     CHECK(trip.side_max == 3 && trip.side_min == 0 && trip.corners == 0 && trip.stops == 0);
     CHECK(trip.driving_ms > 330000 && trip.driving_ms < 345000);
     d.set(kGear, 5);
@@ -373,8 +381,8 @@ static void more_driving() {
     CHECK(d.said[kLongDrive] == 2);
     d.to(0, 8);
     d.set(kGear, 3);
-    d.run(5);
-    CHECK(d.said[kLongFinish] == 1 && d.said[kFinish] == 0);
+    d.run(12);
+    CHECK(d.reports() == 1 && d.said[kLongFinish] == 1 && d.said[kFinish] == 0);
   }
   {  // the first words go by the clock
     const int hours[] = {-1, 0, 4, 5, 8, 9, 20, 21};
@@ -382,7 +390,7 @@ static void more_driving() {
                         kMorningStart, kStart, kStart, kNightStart};
     for (int i = 0; i < 8; ++i) {
       Drive d;
-      d.codriver.set_hour(hours[i]);
+      d.codriver.set_start(hours[i], kCueCount);
       d.to(40, 10);
       CHECK(d.said[cues[i]] == 1 && d.total() == 1);
     }
@@ -410,7 +418,9 @@ static void corner_cases() {
     d.busy_until = d.now + 6000;
     d.set(kGear, 3);
     d.run(5);
-    CHECK(d.said[kFinish] == 0);
+    CHECK(d.reports() == 0);
+    d.run(5);
+    CHECK(d.reports() == 1);
     d.run(5);
     CHECK(d.said[kFinish] == 1);
   }
@@ -688,6 +698,167 @@ static void restraint() {
   }
 }
 
+/* The stage report and what follows it. */
+static void reports() {
+  {  // each hard stop costs; a drive too short has none
+    int last = 11;
+    for (int stops = 0; stops < 7; stops += 2) {
+      Drive d;
+      d.rolling();
+      for (int i = 0; i < stops; ++i) {
+        d.run(8);
+        d.to(20, 2);
+        d.run(2);
+        d.to(60, 12);
+      }
+      d.run(200);
+      d.to(0, 8);
+      d.set(kGear, 3);
+      d.run(8);
+      Codriver::Trip trip;
+      CHECK(d.codriver.take_trip(&trip) && static_cast<int>(trip.stops) == stops);
+      CHECK(trip.score >= 2 && trip.score < last && d.said[kReportTwo + trip.score - 2] == 1);
+      last = trip.score;
+    }
+    CHECK(last <= 4);
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.codriver.end_drive();
+    Codriver::Trip trip;
+    CHECK(d.codriver.take_trip(&trip) && trip.score == -1);
+  }
+  for (int late = 0; late < 2; ++late) {  // the memory's words instead of the usual ones, also when told a moment later
+    Drive d;
+    d.rolling();
+    d.run(200);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    if (late) d.run(0.4);
+    else d.busy_until = d.now + 200, d.run(0.2);
+    d.codriver.set_closing(kSmoother);
+    d.run(20);
+    CHECK(d.reports() == 1 && d.said[kSmoother] == 1 && d.said[kFinish] == 0);
+    d.run(60);
+    CHECK(d.total() == 3);
+  }
+  {  // off again: the last drive is no longer talked about
+    Drive d;
+    d.rolling();
+    d.run(200);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(1);
+    CHECK(d.reports() == 1);
+    d.set(kGear, 5);
+    d.to(40, 3);
+    d.run(30);
+    CHECK(d.said[kFinish] == 0 && d.said[kStart] == 2);
+  }
+  {  // talking rarely: the report alone. Quiet, off or warnings: nothing
+    const char* const settings[] = {"rarely", "warnings", "off", "normal"};
+    for (int k = 0; k < 4; ++k) {
+      Drive d;
+      d.codriver.set_talk(talk_from(settings[k]));
+      d.to(60, 12);
+      if (k == 3) d.codriver.set_quiet(true);
+      d.run(260);
+      d.to(0, 8);
+      d.set(kGear, 3);
+      d.run(40);
+      CHECK(d.reports() == (k == 0) && d.said[kFinish] == 0);
+    }
+  }
+  {  // the greeting takes the place of the hour's words
+    Drive d;
+    d.codriver.set_start(22, kChristmas);
+    d.to(40, 10);
+    CHECK(d.said[kChristmas] == 1 && d.total() == 1);
+  }
+}
+
+static CarTime at(int year, int month, int day, int hour, int minute) {
+  const CarTime t = {true, year, month, day, hour, minute};
+  return t;
+}
+
+static void memories() {
+  CarTime t = take_time("{\"time\":{\"hour\":22,\"minute\":5,\"second\":0,\"date\":23,\"month\":12,\"weekday\":3,\"year\":2026}}");
+  CHECK(t.known && t.year == 2026 && t.month == 12 && t.day == 23 && t.hour == 22 && t.minute == 5);
+  CHECK(minutes_of(t) == 29967725);  // date -u -d "2026-12-23 22:05" +%s, by 60
+  CHECK(!take_time(NULL).known && !take_time("{\"hour\":5}").known && !take_time("{\"hour\":5,\"minute\":1,\"date\":0,\"month\":1,\"year\":2026}").known);
+  Memory m;
+  memset(&m, 0, sizeof(m));
+  CHECK(greeting(m, at(2026, 12, 23, 9, 0)) == kCueCount && greeting(m, take_time(NULL)) == kCueCount);
+  CHECK(greeting(m, at(2026, 12, 25, 9, 0)) == kChristmas && greeting(m, at(2027, 1, 1, 0, 10)) == kNewYear);
+  CHECK(greeting(m, at(2027, 7, 4, 9, 0)) == kIndependence && greeting(m, at(2026, 10, 31, 9, 0)) == kHalloween);
+  CHECK(greeting(m, at(2026, 11, 26, 9, 0)) == kThanksgiving && greeting(m, at(2027, 11, 25, 9, 0)) == kThanksgiving);
+  CHECK(greeting(m, at(2026, 11, 19, 9, 0)) == kCueCount && greeting(m, at(2026, 11, 27, 9, 0)) == kCueCount);
+  DriveRecord d = {20, 5, 2, 400, 4000, 7, minutes_of(at(2026, 12, 25, 10, 0))};
+  remember(d, &m);
+  CHECK(greeting(m, at(2026, 12, 25, 10, 15)) == kBackSoon);  // the day's wish only once
+  CHECK(greeting(m, at(2026, 12, 25, 12, 0)) == kCueCount);
+  CHECK(greeting(m, at(2026, 12, 31, 12, 0)) == kLongTime && greeting(m, at(2026, 12, 24, 12, 0)) == kChristmas);
+  CHECK(greeting(m, at(2026, 12, 20, 12, 0)) == kCueCount);  // the clock was set back
+  remember(d, &m);
+  CHECK(greeting(m, at(2026, 12, 25, 18, 0)) == kBusyDay);
+  // Against the drives before: too few of them say nothing.
+  d.score = 10;
+  CHECK(look_back(m, d) == kCueCount);
+  d.score = 7;
+  remember(d, &m);
+  CHECK(look_back(m, d) == kCueCount);
+  d.score = 9;
+  CHECK(look_back(m, d) == kSmoother);
+  d.score = 5;
+  CHECK(look_back(m, d) == kRougher);
+  d.score = -1;
+  CHECK(look_back(m, d) == kCueCount);
+  d.score = 7, d.stops = 0;
+  CHECK(look_back(m, d) == kSofterBrakes);
+  d.stops = 4;
+  CHECK(look_back(m, d) == kHarderBrakes);
+  d.stops = 2, d.minutes = 45;
+  CHECK(look_back(m, d) != kLongestYet);  // of three
+  d.minutes = 20;
+  remember(d, &m), remember(d, &m);
+  d.minutes = 45;
+  CHECK(look_back(m, d) == kLongestYet);
+  d.minutes = 20;
+  for (unsigned total = m.total; total < 120; ++total) {
+    const Cue cue = look_back(m, d);
+    CHECK((cue == kTenthDrive) == (total == 9) && (cue == kFiftiethDrive) == (total == 49) && (cue == kHundredthDrive) == (total == 99));
+    remember(d, &m);
+  }
+  CHECK(m.count == 30);
+  const char* const bad[] = {"", "drives1", "drives1 5 31\n", "drives1 1 1\n", "drives1 0 1\n1 2 3 4 5 6 7 end\n", "drives1 1 1\n1 2 3 4 5 6 7 en\n",
+                             "drives1 1 1\n-1 2 3 4 5 6 7 end\n"};
+  for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) CHECK(!read_memory(bad[i], &m));
+}
+
+/* Each mood has its own lines in turn, and a rare one now and then. */
+static void moods() {
+  CHECK(mood_from("hyped") == kHyped && mood_from("calm") == kCalm && mood_from("cheeky") == kCheeky && mood_from("?") == kCheeky);
+  const Mood all[] = {kCheeky, kHyped, kCalm};
+  for (int c = 0; c < kCueCount; ++c) {
+    const VoiceCue cue = voice(static_cast<Cue>(c));
+    for (int k = 0; k < 3; ++k) {
+      size_t usual = 0, rare = 0, last = 0;
+      for (size_t i = 0; i < cue.count; ++i)
+        if (cue.lines[i].moods & all[k]) ++(cue.lines[i].moods & kRare ? rare : usual);
+      if (c != kRadioCheck && c != kBackground) CHECK(usual);
+      std::string heard(cue.count, '.');
+      for (size_t turn = 0; turn < usual; ++turn) {
+        last = pick_line(cue, all[k], last, 1) + 1;
+        CHECK(last <= cue.count && heard[last - 1] == '.' && (cue.lines[last - 1].moods & all[k]) && !(cue.lines[last - 1].moods & kRare));
+        heard[last - 1] = 'x';
+      }
+      if (rare) CHECK(cue.lines[pick_line(cue, all[k], last, 10)].moods & kRare);
+      for (uint32_t chance = 0; chance < 500; ++chance) CHECK(pick_line(cue, all[k], 0, chance) < cue.count);
+    }
+  }
+}
+
 /* Hours of values that make no sense: no crash, and never two remarks at once. */
 static void nonsense() {
   unsigned seed = 1;
@@ -766,10 +937,17 @@ static void link_files() {
   CHECK(!link.get("request", &p));
   const Pair wish = {123456789012ull, 5, 2};
   CHECK(link.put("request", wish) && link.get("request", &p) && p.id == wish.id && p.value == 5 && p.extra == 2);
-  DriveRecord drive = {23, 6, 2, 451, 5200}, back;
-  CHECK(!link.get_drive(&back) && link.put_drive(drive) && link.get_drive(&back));
-  CHECK(back.minutes == 23 && back.corners == 6 && back.stops == 2 && back.side == 451 && back.revs == 5200);
-  CHECK(system((std::string("printf 'drive1 23 6 2 45' >") + dir + "/drive").c_str()) == 0 && !link.get_drive(&back));
+  Memory memory, back;
+  memset(&memory, 0, sizeof(memory));
+  CHECK(!link.get_memory(&back) && link.put_memory(memory) && link.get_memory(&back) && !back.count);
+  for (int i = 0; i < 40; ++i) {
+    const DriveRecord drive = {i, 6, 2, 451, 5200, 8, 29967000ll + i};
+    remember(drive, &memory);
+  }
+  CHECK(link.put_memory(memory) && link.get_memory(&back) && back.count == 30 && back.total == 40);
+  CHECK(!memcmp(&back.drives[29], &memory.drives[29], sizeof(DriveRecord)) && back.drives[0].minutes == 10);
+  CHECK(system((std::string("cd ") + dir + " && head -c 700 drives >cut && mv cut drives").c_str()) == 0 && !link.get_memory(&back));
+  CHECK(back.count == 30);  // left alone
   char tail[64];
   CHECK(link.tail(tail, sizeof(tail)) == 0);
   link.note("first");
@@ -812,6 +990,9 @@ int main() {
   more_driving();
   corner_cases();
   restraint();
+  reports();
+  memories();
+  moods();
   nonsense();
   garbage();
   voices();

@@ -25,8 +25,12 @@ class Codriver {
  public:
   Codriver();
   void set_talk(Talk talk) { talk_ = talk; }
-  /* The hour of the day for the first words of a drive; -1: not known. */
-  void set_hour(int hour) { hour_ = hour; }
+  /* The hour of the day for the first words of a drive, -1: not known; and
+   * the words that the day or earlier drives give, kCueCount: none. */
+  void set_start(int hour, Cue greeting) {
+    hour_ = hour;
+    greeting_ = greeting;
+  }
   /* `readings`: kReadingCount of them. `busy`: something is being said. A cue
    * counts as said once it is returned; kCueCount: nothing to say. */
   Cue sample(const Reading* readings, uint64_t now, bool busy);
@@ -53,10 +57,19 @@ class Codriver {
     bool side_known, wheel_known, revs_known;
     double side_min, side_max, wheel_min, wheel_max, revs_max;
     unsigned corners, stops;  // the firm ones
+    unsigned launches, pushes, big_corners;
+    int score;  // how smooth, 2 to 10; -1: too short a drive to say
     uint64_t driving_ms, moving_ms;
   };
   /* True once after each drive. */
   bool take_trip(Trip* trip);
+  /* After take_trip(): said after the stage report instead of the usual last
+   * words. */
+  void set_closing(Cue cue) {
+    if (cue == kCueCount) return;
+    if (closing_ != kCueCount) closing_ = cue;
+    if (held_ == kFinish || held_ == kLongFinish) held_ = cue;  // the report is being said
+  }
   /* The drive is over, also when the program ends. */
   void end_drive();
 
@@ -69,7 +82,8 @@ class Codriver {
   void start_anew(bool new_drive);
   void start_drive();
   void note_extremes(const Reading* readings);
-  void hold(Cue cue, uint64_t now);
+  void hold(Cue cue, uint64_t now, uint64_t ms);
+  int score() const;
   void said(Cue cue);
   bool too_soon(Cue cue, uint64_t now) const;
   Cue start_cue() const;
@@ -119,6 +133,7 @@ class Codriver {
 
   Talk talk_;
   int hour_;
+  Cue greeting_;
   uint64_t said_last_[kCueCount];  // 0: not yet
   Sample past_[kSamples];
   size_t past_count_;
@@ -126,7 +141,8 @@ class Codriver {
   bool parked_, said_, quiet_;
   uint64_t mute_until_;
   Cue held_;  // a drive's first or last words, waiting for quiet
-  uint64_t held_since_;
+  Cue closing_;  // to be held once the stage report is said
+  uint64_t held_until_;
   // A launch: standing since, then rolling since.
   uint64_t still_since_, rolling_since_;
   bool still_, rolling_;

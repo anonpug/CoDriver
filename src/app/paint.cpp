@@ -28,11 +28,7 @@ Box button(size_t i) {
   return b;
 }
 Box tile(size_t i) {
-  if (i < 2) {
-    const Box b = {36 + 610 * static_cast<int>(i), 60, 598, 144};
-    return b;
-  }
-  const Box b = {36 + 407 * static_cast<int>(i - 2), 216, 394, 144};
+  const Box b = {36 + 407 * static_cast<int>(i % 3), i < 3 ? 60 : 216, 394, 144};
   return b;
 }
 Box journal_row(size_t i) {
@@ -253,6 +249,16 @@ void draw_drive(Canvas& c, const View& v) {
     const int taken = 24 + static_cast<int>(draw::text_width(t.value, c.fonts.title) / c.fit.x) + 14;
     if (known) c.text(b.x + taken, b.y + 83, b.w - taken - 24, t.unit, kGrey, c.fonts.item, kLeft);
     if (known && t.level >= 0) c.bar(b.x + 24, b.y + 118, b.w - 48, t.level, kOrange);
+  }
+  // Beside the button: how smooth the last drives were, this one bright.
+  if (!v.trend[kTrend - 2]) return;  // nothing to compare with
+  c.text(560, 398, 300, "Smoothness by drive", kGrey, c.fonts.line, kRight);
+  for (int i = 0; i < kTrend; ++i) {
+    const int x = 884 + 30 * i, h = 4 * v.trend[i] + 4;
+    if (v.trend[i])
+      c.box(x, 419 - h, 22, h, i == kTrend - 1 ? kOrange : kFaint, 3);
+    else
+      c.box(x, 417, 22, 2, kStroke, 0);
   }
 }
 

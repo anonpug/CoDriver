@@ -32,7 +32,10 @@ def main():
     for line in lines.read_text().splitlines():
         if not line or line.startswith("#"):
             continue
-        name, words = line.split("|")
+        name, moods, words = line.split("|")
+        if not moods or set(moods) - set("chkr") or moods == "r":
+            sys.exit(f"{lines}: {line}")
+        bits = sum({"c": 1, "h": 2, "k": 4, "r": 8}[m] for m in set(moods))
         cue, number = re.fullmatch(r"([a-z_]+)_(\d+)", name).groups()
         cues.setdefault(cue, [])
         if int(number) != len(cues[cue]) + 1 or '"' in words or "\\" in words:
@@ -41,7 +44,7 @@ def main():
         text.append(f"const uint8_t k_{name}[] = {{")
         text += [",".join(map(str, sound[k:k + 32])) + "," for k in range(0, len(sound), 32)]
         text.append("};")
-        cues[cue].append(f'{{"{words}", k_{name}, {count}u}}')
+        cues[cue].append(f'{{"{words}", {bits}u, k_{name}, {count}u}}')
     for cue, rows in cues.items():
         text.append(f"const VoiceLine k_{cue}[] = {{{', '.join(rows)}}};")
     text += ["const VoiceCue kNone = {0, 0};", "}  // namespace", "VoiceCue voice(Cue cue) {", "  switch (cue) {"]

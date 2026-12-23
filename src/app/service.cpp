@@ -8,6 +8,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "app/phone.hpp"
 #include "app/speaker.hpp"
 #include "core/codriver.hpp"
 #include "nbt/app/clock.hpp"
@@ -60,23 +61,42 @@ class Watch {
   double noted_[kReadingCount];
 };
 
-void note_trip(Codriver& codriver, const Link& link) {
+/* After a drive: its numbers into the journal and the memory, and the last
+ * words that the memory gives. True when the memory changed. */
+bool note_trip(Codriver& codriver, const CarTime& time, const Link& link, Memory* memory) {
   Codriver::Trip trip;
-  if (!codriver.take_trip(&trip)) return;
+  if (!codriver.take_trip(&trip)) return false;
   char line[160];
   int n = snprintf(line, sizeof(line), "Drive: %u min", static_cast<unsigned>(trip.driving_ms / 60000));
+  if (trip.score >= 0) n += snprintf(line + n, sizeof(line) - n, ", smooth %d/10", trip.score);
   if (trip.side_known) n += snprintf(line + n, sizeof(line) - n, ", side %.2f to %.2f", trip.side_min, trip.side_max);
   if (trip.wheel_known) n += snprintf(line + n, sizeof(line) - n, ", wheel %.0f to %.0f", trip.wheel_min, trip.wheel_max);
   if (trip.revs_known) snprintf(line + n, sizeof(line) - n, ", %.0f rpm", trip.revs_max);
   link.note(line);
-  if (trip.moving_ms < kDriveMs) return;  // only moved the car: the last drive stays
+  if (trip.moving_ms < kDriveMs) return false;  // only moved the car
   DriveRecord d;
   d.minutes = static_cast<int>(trip.driving_ms / 60000);
   d.corners = trip.side_known ? static_cast<int>(trip.corners) : -1;
   d.stops = static_cast<int>(trip.stops);
   d.side = trip.side_known ? static_cast<int>(fmax(-trip.side_min, trip.side_max) * 100 + 0.5) : -1;
   d.revs = trip.revs_known ? static_cast<int>(trip.revs_max) : -1;
-  if (!link.put_drive(d)) nbt::app::log_info("the drive could not be written");
+  d.score = trip.score;
+  d.when = minutes_of(time);
+  codriver.set_closing(look_back(*memory, d));
+  remember(d, memory);
+  if (!link.put_memory(*memory)) nbt::app::log_info("the drive could not be written");
+  return true;
+}
+
+Talk take_settings(const nbt::app::Lifecycle& lifecycle, Codriver& codriver, Speaker& speaker) {
+  const Talk talk = talk_from(lifecycle.settings().get("talk", "normal"));
+  codriver.set_talk(talk);
+  speaker.set_mood(mood_from(lifecycle.settings().get("mood", "cheeky")));
+  return talk;
+}
+
+const char* state_text(Talk talk, bool quiet) {
+  return talk == kTalkOff ? "Talk is off in the settings" : quiet ? "Quiet until you park" : talk == kTalkWarnings ? "Warnings only" : "Listening";
 }
 
 }  // namespace
@@ -89,9 +109,13 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   Watch watch(car, link);
   car.set_period(200);
   Codriver codriver;
-  codriver.set_talk(talk_from(lifecycle.settings().get("talk", "normal")));
   OilWarm oil;
   Speaker speaker(link, "words", "words-screen");
+  Memory* const memory = new Memory();  // kept until the end; too large for the stack
+  (void)link.get_memory(memory);
+  Phone* const phone = new Phone();
+  nbt::app::log_info("phone page %s", phone->start() ? "available" : "not granted");
+  Talk talk = take_settings(lifecycle, codriver, speaker);
   uint64_t speak_at = 0, wish_at = 0;
   Pair answer = {0, started, 0};
   bool oil_due = false;
@@ -114,10 +138,10 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     if (car.look(now) && car.awake(now)) {
       watch.note_values(now);
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
-      codriver.set_hour(car.hour());
+      codriver.set_start(car.hour(), greeting(*memory, car.time()));
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));
       if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now, true);
-      note_trip(codriver, link);
+      if (note_trip(codriver, car.time(), link, memory)) phone->renew();
     }
     // "Oil's warm" can wait for its turn.
     if (oil_due && !codriver.wanted(kOilWarm)) oil_due = false;
@@ -131,11 +155,13 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     }
     if (answer.extra != static_cast<unsigned>(codriver.quiet())) reply = true;
     answer.extra = codriver.quiet();
+    if (reply) phone->renew();  // quiet or not
     if (reply && !link.put("answer", answer)) nbt::app::log_info("the answer could not be written");
     if (speaker.pump(now)) {
       char line[192];
       snprintf(line, sizeof(line), "%s: \"%s\"", spoken_text(speaker.last()), speaker.words());
       link.note(line);
+      phone->renew();
       nbt::app::log_info("%s", line);
       if (speaker.last() == kDropped || speaker.last() == kNoMixer) {
         codriver.failed(speaker.cue(), now, speaker.last() == kDropped);
@@ -146,13 +172,17 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     lifecycle.tick(now, "Running", &changed);
     if (changed) {
       apply_settings(lifecycle);
-      codriver.set_talk(talk_from(lifecycle.settings().get("talk", "normal")));
+      talk = take_settings(lifecycle, codriver, speaker);
+      phone->renew();
     }
+    phone->update(*memory, link, state_text(talk, codriver.quiet()), now);
     const timespec rest = {0, (speaker.busy() ? 50 : 100) * 1000000L};
     nanosleep(&rest, NULL);
   }
   codriver.end_drive();
-  note_trip(codriver, link);
+  (void)note_trip(codriver, car.time(), link, memory);
+  delete phone;
+  delete memory;
   lifecycle.close_fds();
   return 0;
 }

@@ -12,18 +12,6 @@ const uint64_t kStallMs = 2000;  // the mixer ends a prompt that gets no sound f
 const uint64_t kAnswerMs = 10000;
 }  // namespace
 
-const char* spoken_text(Spoken how) {
-  switch (how) {
-    case kNotYet: return "Not yet";
-    case kAsNavigation: return "Navigation voice";
-    case kInTheMix: return "Mixed with music";
-    case kDropped: return "Dropped";
-    case kNoMixer: return "No sound path";
-    case kNoAnswer: return "No answer";
-  }
-  return "";
-}
-
 bool Speaker::finish(Spoken how) {
   prompts_.close();
   state_ = kIdle;
@@ -44,10 +32,9 @@ bool Speaker::other_busy(uint64_t now) const {
 bool Speaker::say(Cue cue, uint64_t now) {
   const VoiceCue lines = voice(cue);
   if (busy() || !lines.count || other_busy(now)) return false;
-  // The first of a run is any of them, or each drive would begin the same.
-  if (!turn_[cue]) turn_[cue] = 1 + static_cast<size_t>(now / 7 % lines.count);
+  const size_t pick = pick_line(lines, mood_, turn_[cue], static_cast<uint32_t>(now * 2654435761u >> 8));
   // Told first and looked again after: of two that start at once, none goes on.
-  const Pair words = {now, static_cast<uint64_t>(cue), static_cast<unsigned>(turn_[cue] - 1)};
+  const Pair words = {now, static_cast<uint64_t>(cue), static_cast<unsigned>(pick)};
   (void)link_.put(mine_, words);
   if (other_busy(now)) {
     const Pair silence = {0, 0, 0};
@@ -55,10 +42,9 @@ bool Speaker::say(Cue cue, uint64_t now) {
     return false;
   }
   cue_ = cue;
-  index_ = turn_[cue] - 1;
-  line_ = lines.lines[index_];
+  line_ = lines.lines[pick];
   reader_.start(line_);
-  turn_[cue] = turn_[cue] % lines.count + 1;
+  if (!(line_.moods & kRare)) turn_[cue] = pick + 1;  // the turns go on where they were
   sent_ = 0;
   started_ = pumped_ = now;
   state_ = kSending;

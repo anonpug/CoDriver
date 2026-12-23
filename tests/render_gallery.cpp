@@ -56,7 +56,13 @@ int main(int argc, char** argv) {
     if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1;    \
   } while (0)
 
-  const crew::DriveRecord drive = {23, 6, 2, 451, 5240};
+  static crew::Memory memory;
+  const int scores[] = {6, 7, 5, 7, 8, 6, 9, 7, 8};
+  for (int i = 0; i < 9; ++i) {
+    const crew::DriveRecord d = {23, 6, 2, 451, 5240, scores[i], 0};
+    crew::remember(d, &memory);
+  }
+  const crew::DriveRecord& drive = memory.drives[memory.count - 1];
   crew::Shown s;
   memset(&s, 0, sizeof(s));
   s.car = &car;
@@ -97,10 +103,12 @@ int main(int argc, char** argv) {
   s.seconds_left = 24;
   crew::view_test(s, crew::kTestLater, &view);
   PICTURE("test");
-  crew::view_drive(drive, &view);
+  crew::view_drive(memory, &view);
   PICTURE("drive");
-  const crew::DriveRecord silent = {3, -1, 0, -1, -1};
-  crew::view_drive(silent, &view);
+  static crew::Memory first;
+  const crew::DriveRecord silent = {3, -1, 0, -1, -1, -1, 0};
+  crew::remember(silent, &first);
+  crew::view_drive(first, &view);
   PICTURE("drive-silent");
   static crew::Journal journal;
   crew::read_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"

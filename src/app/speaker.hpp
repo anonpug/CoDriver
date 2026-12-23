@@ -10,31 +10,22 @@
 #include <stdint.h>
 
 #include "app/voice.hpp"
+#include "core/journal.hpp"
 #include "core/link.hpp"
 #include "nbt/app/audio_mix.hpp"
 
 namespace crew {
 
-/* How the last line went, as far as the program can tell. */
-enum Spoken {
-  kNotYet,
-  kAsNavigation,  // on the car's navigation voice
-  kInTheMix,      // with the other apps' sound: the navigation voice was refused
-  kDropped,       // the mixer let it go
-  kNoMixer,       // no way to the speakers
-  kNoAnswer,      // sent, and nothing came back
-};
-const char* spoken_text(Spoken how);
-
 class Speaker {
  public:
   /* `mine`: the file this process tells its lines in; `other`: the other's. */
   Speaker(const Link& link, const char* mine, const char* other)
-      : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), index_(0), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
+      : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), mood_(kCheeky), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
         last_(kNotYet) {
     for (int i = 0; i < kCueCount; ++i) turn_[i] = 0;
   }
-  /* The next of the cue's lines. False while another is being said, here or
+  void set_mood(Mood mood) { mood_ = mood; }
+  /* The next of the cue's lines for the mood. False while another is being said, here or
    * by the other process. */
   bool say(Cue cue, uint64_t now);
   /* True when a line has just ended: last() says how. */
@@ -59,8 +50,8 @@ class Speaker {
   Cue cue_;
   VoiceLine line_;
   VoiceReader reader_;
-  size_t turn_[kCueCount];
-  size_t index_;
+  size_t turn_[kCueCount];  // the last line said, from 1; 0: none
+  Mood mood_;
   size_t sent_;
   uint64_t started_, pumped_, waiting_since_;
   State state_;

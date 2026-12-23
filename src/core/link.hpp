@@ -8,7 +8,7 @@
  *   words           the line the service says: "<since when> <cue> <line>",
  *                   or "0 0 0" when it is done
  *   words-screen    the same of the screen
- *   drive           the last drive's numbers (DriveRecord)
+ *   drives          the numbers of the last drives (Memory), of the service
  *   journal         what the service saw and said, a line each:
  *                   "<seconds since 1970> <text>"
  *   journal-screen  the same of the screen
@@ -19,6 +19,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/memory.hpp"
+
 namespace crew {
 
 struct Pair {
@@ -26,13 +28,6 @@ struct Pair {
   unsigned extra;
 };
 enum Wish { kWishAnswer, kWishTalk, kWishQuiet, kWishNoQuiet };  // kWishTalk: at `value`
-
-/* A drive in numbers. -1: the car did not say. */
-struct DriveRecord {
-  int minutes, corners, stops;
-  int side;  // the hardest corner, 1/100 of what the car gave (m/s2)
-  int revs;
-};
 
 class Link {
  public:
@@ -42,8 +37,8 @@ class Link {
   bool open(const char* data_dir, bool screen);
   bool put(const char* name, const Pair& pair) const;
   bool get(const char* name, Pair* pair) const;
-  bool put_drive(const DriveRecord& drive) const;
-  bool get_drive(DriveRecord* drive) const;
+  bool put_memory(const Memory& memory) const;
+  bool get_memory(Memory* memory) const;
   /* Adds a line to this process's journal; a full one keeps its newer half. */
   void note(const char* text) const;
   /* The last lines of both journals, by time, NUL terminated; their length. */

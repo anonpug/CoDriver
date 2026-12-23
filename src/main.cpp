@@ -136,7 +136,7 @@ class Screen {
   int next_cue_;
   uint64_t journal_at_, drive_at_;
   bool has_drive_;
-  DriveRecord drive_;
+  Memory memory_;
   Said said_;
   Journal journal_;
   View view_;
@@ -178,11 +178,11 @@ void Screen::fill(uint64_t now) {
     view_journal(journal_, page_.focus, &view_);
   } else if (place_ == kDriveLayout) {
     slots = kDriveButtons;
-    view_drive(drive_, &view_);
+    view_drive(memory_, &view_);
   } else {
     if (!drive_at_ || now - drive_at_ >= 2000) {
       drive_at_ = now;
-      has_drive_ = link_.get_drive(&drive_);
+      has_drive_ = link_.get_memory(&memory_) && memory_.count;
     }
     Shown s;
     memset(&s, 0, sizeof(s));
@@ -195,7 +195,7 @@ void Screen::fill(uint64_t now) {
     s.spoken = speaker_.last();
     s.waiting = waiting_;
     s.awake = car_.awake(now);
-    s.drive = has_drive_ ? &drive_ : NULL;
+    s.drive = has_drive_ ? &memory_.drives[memory_.count - 1] : NULL;
     background_.show(now, &s);
     if (place_ == kTestLayout) {
       slots = kTestButtons;
@@ -244,6 +244,7 @@ void Screen::choose(size_t slot, uint64_t now) {
 
 void Screen::say_waiting(uint64_t now) {
   if (waiting_ == kCueCount) return;
+  speaker_.set_mood(mood_from(lifecycle_.settings().get("mood", "cheeky")));
   if (speaker_.say(waiting_, now)) {
     // Round the cues, so that every line is heard in the end.
     if (waiting_ != kRadioCheck && ++next_cue_ == kCueCount) next_cue_ = kStart;
