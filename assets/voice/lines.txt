@@ -48,11 +48,14 @@ night_start_8|k|Night stage. Watch out for deer. They never read the notes.
 back_soon_1|ch|Back already? I hadn't even taken my helmet off!
 back_soon_2|c|You again! Did you forget something? Was it me?
 back_soon_3|k|That was quick. I was just getting comfortable.
+back_soon_4|c|Oh, hello! Long time no see! It's been minutes!
 long_time_1|ch|You're back! I thought you'd sold me! Never leave me again!
 long_time_2|c|It's been days! I've been talking to the glovebox! It's a terrible listener!
 long_time_3|k|Ah, there you are. It's been a few days.
+long_time_4|c|Who's this? Oh, it's you! You've changed! Have you had a haircut?
 busy_day_1|ch|Out again? We've been busy today! Do I get overtime?
 busy_day_2|k|Another one today. We're putting in the hours.
+busy_day_3|c|Again? I've only got so many clean socks!
 
 # The first drive of a special day
 christmas_1|ch|Merry Christmas! I asked for a longer seat belt! Let's go!
@@ -250,35 +253,69 @@ long_drive_5|k|Another hour gone. My legs have gone too. Let's stop soon.
 # Parked: the stage report, by its score out of ten
 report_two_1|ch|Two out of ten! I aged nine years! Nine!
 report_two_2|k|Two out of ten. I've felt smoother gravel.
+report_two_3|c|Two out of ten! I've had calmer rides in a washing machine!
+report_two_4|h|Two out of ten! Absolute chaos from start to finish!
 report_three_1|ch|Three out of ten! My neck is pressing charges!
 report_three_2|k|Three out of ten. The brakes send their regards.
+report_three_3|c|Three out of ten! I'd like my stomach back when you've finished with it!
+report_three_4|h|Three out of ten! What a wild, wild ride that was!
 report_four_1|ch|Four out of ten! My tea is on the ceiling! How is it on the ceiling?
 report_four_2|k|Four out of ten. A bit of a tumble dryer, that one.
+report_four_3|c|Four out of ten! My sandwich is now in the back seat! In six pieces!
+report_four_4|h|Four out of ten! Drama! Drama all the way home!
 report_five_1|ch|Five out of ten! Half ballet, half bumper cars!
 report_five_2|k|Five out of ten. Right down the middle.
+report_five_3|c|Five out of ten! My tea and I are fifty-fifty about it!
+report_five_4|h|Five out of ten! A drive of two halves, ladies and gentlemen!
 report_six_1|ch|Six out of ten! Not bad! I only screamed twice!
 report_six_2|k|Six out of ten. Perfectly decent. I've had worse taxis.
+report_six_3|c|Six out of ten! My stomach asks for a recount!
+report_six_4|c|Six out of ten! I've let go of the door handle! With one hand!
+report_six_5|h|Six out of ten! Solid work! Solid work out there!
+report_six_6|k|Six out of ten. More good bits than bad bits.
 report_seven_1|ch|Seven out of ten! Smooth! My lunch stayed down! Mostly!
 report_seven_2|k|Seven out of ten. Nicely done.
+report_seven_3|c|Seven out of ten! I only prayed at the lights!
+report_seven_4|c|Seven out of ten! My gran would ride with you! And she's picky!
+report_seven_5|h|Seven out of ten! A strong showing! The crowd likes it!
+report_seven_6|k|Seven out of ten. My tea survived. Most of it.
 report_eight_1|ch|Eight out of ten! Gorgeous drive! I'd get back in! Willingly!
 report_eight_2|k|Eight out of ten. Very smooth. Very civilised.
+report_eight_3|c|Eight out of ten! I nearly forgot to be frightened!
+report_eight_4|c|Eight out of ten! My tea says thank you! It's still in the cup!
+report_eight_5|c|Eight out of ten! I'd give you nine, but you'd get cocky!
+report_eight_6|h|Eight out of ten! Superb! That is a class act!
+report_eight_7|k|Eight out of ten. I could get used to this.
 report_nine_1|ch|Nine out of ten! That was butter! Warm butter on hot toast!
 report_nine_2|k|Nine out of ten. I barely noticed we'd moved.
+report_nine_3|c|Nine out of ten! I lost a point for you! I sneezed!
+report_nine_4|c|Nine out of ten! I've had bumpier naps in my own bed!
+report_nine_5|c|Nine out of ten! Have you been swapped for a professional?
+report_nine_6|h|Nine out of ten! Sensational! Simply sensational!
+report_nine_7|k|Nine out of ten. That was rather lovely.
 report_ten_1|ch|Ten out of ten! Perfect! I'm crying! These are happy tears!
 report_ten_2|h|Ten out of ten! Perfection! Ladies and gentlemen, that is how it's done!
 report_ten_3|k|Ten out of ten. I have no notes. And I'm the one with the notes.
+report_ten_4|c|Ten out of ten! Was the car even switched on?
+report_ten_5|c|Ten out of ten! I'm framing this one and hanging it over the glovebox!
+report_ten_6|c|Ten out of ten! My tea didn't move! I think it's asleep!
+report_ten_7|k|Ten out of ten. Not one ripple in the tea.
 
 # Parked: against the drives before
 smoother_1|ch|And that's smoother than last time! Who's been practising?
 smoother_2|c|Smoother than your last few! My chiropractor will be furious!
 smoother_3|k|Smoother than your last few drives. I noticed.
+smoother_4|c|Smoother than last time! I've put my helmet in the boot!
 rougher_1|ch|That was wilder than your last few! Did somebody steal your parking space?
 rougher_2|c|A bit rougher than usual! Do you want to talk about it?
 rougher_3|k|A little rougher than your last few. We all have those days.
+rougher_4|c|Bumpier than usual! My coffee has filed a complaint!
 softer_brakes_1|ch|You braked so softly this time! My forehead says thank you!
 softer_brakes_2|k|Softer on the brakes than your last few. Much obliged.
+softer_brakes_3|c|Fewer big stops than usual! My seat belt feels unloved!
 harder_brakes_1|ch|More big stops than usual! I've got the seat belt printed on my chest!
 harder_brakes_2|k|More hard stops than your last few. Leave a bit more room, eh?
+harder_brakes_3|c|So many big stops today! My knees know the dashboard by name!
 longest_yet_1|ch|That's our longest drive yet! We've basically emigrated!
 longest_yet_2|k|Our longest drive so far. I've grown rather fond of this seat.
 tenth_drive_1|chk|That's ten drives together! I got you a card! It's imaginary!

@@ -69,6 +69,31 @@ bool Link::put(const char* name, const Pair& pair) const {
   return write_whole(name, text, static_cast<size_t>(n));
 }
 
+bool Link::put_turns(const size_t* turns, size_t count) const {
+  char text[1024];
+  size_t used = static_cast<size_t>(snprintf(text, sizeof(text), "turns1 %u", static_cast<unsigned>(count)));
+  for (size_t i = 0; i < count && used < sizeof(text); ++i)
+    used += static_cast<size_t>(snprintf(text + used, sizeof(text) - used, " %u", static_cast<unsigned>(turns[i])));
+  if (used < sizeof(text)) used += static_cast<size_t>(snprintf(text + used, sizeof(text) - used, " end\n"));
+  return used < sizeof(text) && write_whole("turns", text, used);
+}
+
+bool Link::get_turns(size_t* turns, size_t count) const {
+  for (size_t i = 0; i < count; ++i) turns[i] = 0;
+  char p[448], text[1024];
+  if (!path("turns", p, sizeof(p))) return false;
+  const int fd = ::open(p, O_RDONLY);
+  if (fd < 0) return false;
+  text[read_some(fd, text, sizeof(text) - 1)] = 0;
+  ::close(fd);
+  unsigned had;
+  int at = 0;
+  if (sscanf(text, "turns1 %u%n", &had, &at) != 1 || had != count || !strstr(text, " end\n")) return false;
+  char* next = text + at;
+  for (size_t i = 0; i < count; ++i) turns[i] = strtoul(next, &next, 10) % 1000;
+  return true;
+}
+
 bool Link::put_memory(const Memory& memory) const {
   char text[4096];
   const size_t n = write_memory(memory, text, sizeof(text));

@@ -332,6 +332,31 @@ class LaunchTest(unittest.TestCase):
         self.until(lambda: "comfortable" in page.read_text(), 8)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 
+    def test_a_drive_that_the_car_slept_after(self):
+        """It ended when the car was last awake, not when it woke up."""
+        clock = '{"time":{"hour":%d,"minute":5,"second":0,"date":%d,"month":12,"weekday":3,"year":2026}}'
+        self.value("vehicle.time", clock % (22, 22))
+        self.value("driving.gear", '{"gear":3}')
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.service()
+        time.sleep(1)
+        self.value("driving.gear", '{"gear":5}')
+        for i in range(66):
+            self.value("driving.speedActual", '{"speedActual":%d}' % (50 + i % 2))
+            time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":0}')
+        self.value("driving.gear", '{"gear":3}')
+        time.sleep(95)  # awake for 30 s, then asleep for a minute and more
+        self.assertFalse((self.data / "drives").exists())
+        self.value("vehicle.time", clock % (12, 23))
+        self.value("driving.speedActual", '{"speedActual":0}')
+        self.until(lambda: (self.data / "drives").exists(), 5)
+        self.assertIn(" 29966285 end", (self.data / "drives").read_text())  # 22:05 the evening before
+        self.value("driving.gear", '{"gear":5}')
+        self.value("driving.speedActual", '{"speedActual":40}')
+        service.wait(f": {words('start')}", 10)  # and not "Back already?"
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
     def test_a_paused_sentence_is_not_finished_later(self):
         self.mixer()
         self.value("driving.speedActual", '{"speedActual":0}')

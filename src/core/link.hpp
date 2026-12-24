@@ -9,6 +9,7 @@
  *                   or "0 0 0" when it is done
  *   words-screen    the same of the screen
  *   drives          the numbers of the last drives (Memory), of the service
+ *   turns           the last line said of each cue, of the service
  *   journal         what the service saw and said, a line each:
  *                   "<seconds since 1970> <text>"
  *   journal-screen  the same of the screen
@@ -37,6 +38,9 @@ class Link {
   bool open(const char* data_dir, bool screen);
   bool put(const char* name, const Pair& pair) const;
   bool get(const char* name, Pair* pair) const;
+  bool put_turns(const size_t* turns, size_t count) const;
+  /* False, and all 0, without a file for as many. */
+  bool get_turns(size_t* turns, size_t count) const;
   bool put_memory(const Memory& memory) const;
   bool get_memory(Memory* memory) const;
   /* Adds a line to this process's journal; a full one keeps its newer half. */

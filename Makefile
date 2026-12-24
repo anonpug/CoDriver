@@ -106,6 +106,9 @@ gallery: $(BUILD_DIR)/tests/host/render_gallery
 	@echo '1 {"temperatureExterior":4}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-sensors.temperatureExterior
 	@echo '1 {"fuel":{"range":120,"reserve":0,"tanklevel":12}}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-sensors.fuel
 	NBT_CDS_DIR=$(abspath $(BUILD_DIR))/gallery/car $< $(BUILD_DIR)/gallery
+	@set -e; for size in 1440x540 800x480; do mkdir -p $(BUILD_DIR)/gallery/$$size; \
+		NBT_CDS_DIR=$(abspath $(BUILD_DIR))/gallery/car $< $(BUILD_DIR)/gallery/$$size $${size%x*} $${size#*x}; \
+		$(PYTHON) tools/ppm_to_png.py $(BUILD_DIR)/gallery/$$size; done
 	$(PYTHON) tools/ppm_to_png.py $(BUILD_DIR)/gallery
 
 check-static-init: $(call objs,host,$(APP_SRC))

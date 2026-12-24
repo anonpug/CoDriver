@@ -948,6 +948,11 @@ static void link_files() {
   CHECK(!memcmp(&back.drives[29], &memory.drives[29], sizeof(DriveRecord)) && back.drives[0].minutes == 10);
   CHECK(system((std::string("cd ") + dir + " && head -c 700 drives >cut && mv cut drives").c_str()) == 0 && !link.get_memory(&back));
   CHECK(back.count == 30);  // left alone
+  size_t turns[3] = {4, 0, 12}, kept[3] = {9, 9, 9};
+  CHECK(!link.get_turns(kept, 3) && !kept[0] && link.put_turns(turns, 3) && link.get_turns(kept, 3));
+  CHECK(kept[0] == 4 && kept[1] == 0 && kept[2] == 12);
+  CHECK(!link.get_turns(kept, 2) && !kept[0]);  // another version's cues
+  CHECK(system((std::string("printf 'turns1 3 4 0' >") + dir + "/turns").c_str()) == 0 && !link.get_turns(kept, 3) && !kept[0]);
   char tail[64];
   CHECK(link.tail(tail, sizeof(tail)) == 0);
   link.note("first");

@@ -32,7 +32,8 @@ Box tile(size_t i) {
   return b;
 }
 Box journal_row(size_t i) {
-  const Box b = {44, 68 + 44 * static_cast<int>(i), 1192, 42};
+  // The kit hands on no touch above its Custom, which begins at about 96.
+  const Box b = {44, 98 + 40 * static_cast<int>(i), 1192, 38};
   return b;
 }
 
@@ -252,7 +253,7 @@ void draw_drive(Canvas& c, const View& v) {
   }
   // Beside the button: how smooth the last drives were, this one bright.
   if (!v.trend[kTrend - 2]) return;  // nothing to compare with
-  c.text(560, 398, 300, "Smoothness by drive", kGrey, c.fonts.line, kRight);
+  c.text(400, 398, 460, "Smoothness by drive", kGrey, c.fonts.line, kRight);
   for (int i = 0; i < kTrend; ++i) {
     const int x = 884 + 30 * i, h = 4 * v.trend[i] + 4;
     if (v.trend[i])
@@ -268,7 +269,7 @@ void draw_test(Canvas& c, const View& v) {
   for (int i = 0; i < kCells; ++i) {
     const Cell& s = v.cells[i];
     const int x = i < kCells / 2 ? 60 : 664, y = 87 + 49 * (i % (kCells / 2));
-    c.text(x, y, 176, s.name, kWhite, c.fonts.line, kLeft);
+    c.text(x, y, s.raw[0] ? 176 : 330, s.name, kWhite, c.fonts.line, kLeft);
     c.text(x + 176, y, 184, s.raw, kGrey, c.fonts.line, kLeft);
     c.text(x + 360, y, 196, s.value, color(s.tone), c.fonts.line, kRight);
   }
@@ -276,6 +277,7 @@ void draw_test(Canvas& c, const View& v) {
 
 void draw_journal(Canvas& c, const View& v) {
   c.outlined(kJournal, kPanel, kStroke);
+  c.text(60, 82, 600, "NEWEST FIRST", kGrey, c.fonts.line, kLeft);
   if (!v.journal.total) c.text(60, 242, 1160, "Nothing yet", kGrey, c.fonts.item, kCenter);
   for (size_t i = 0; i < v.journal.count; ++i) {
     const Box b = journal_row(i);
@@ -283,12 +285,12 @@ void draw_journal(Canvas& c, const View& v) {
       c.box(b.x, b.y, b.w, b.h, kCursor, 4);
       c.box(b.x + 3, b.y + 3, b.w - 6, b.h - 6, kField, 3);
     }
-    c.text(60, b.y + 21, 130, v.journal.rows[i].when, kGrey, c.fonts.line, kLeft);
+    c.text(60, b.y + 19, 130, v.journal.rows[i].when, kGrey, c.fonts.line, kLeft);
     // Cut when long: the one in focus is whole below.
-    c.text(200, b.y + 21, 1020, v.journal.rows[i].text, kWhite, c.fonts.line, kLeft);
+    c.text(200, b.y + 19, 1020, v.journal.rows[i].text, kWhite, c.fonts.line, kLeft);
   }
-  c.box(44, 338, 1192, 2, kStroke, 0);
-  if (v.journal.full[0]) c.paragraph(60, 381, 1160, v.journal.full, kGrey, c.fonts.line, 2, kLeft);
+  c.box(44, 342, 1192, 2, kStroke, 0);
+  if (v.journal.full[0]) c.paragraph(60, 384, 1160, v.journal.full, kGrey, c.fonts.line, 2, kLeft);
 }
 
 }  // namespace

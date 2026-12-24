@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-/* The test's pages as pictures: render_gallery <folder>. */
+/* The pages as pictures: render_gallery <folder> [<width> <height>]. Fails when
+ * a text does not fit, or a finger on a button does not find it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,19 +32,44 @@ static void report_cut(const char* text) {
   fprintf(stderr, "too long: %s\n", text);
 }
 
+/* Every slot of the page is found somewhere, in one piece as large as a finger. */
+static bool touch(const nbt::ui::PageRenderer& renderer, const crew::View& view, int width, int height) {
+  const size_t slots = view.layout == crew::kJournalLayout ? view.journal.count : view.button_count;
+  for (size_t i = 0; i < slots; ++i) {
+    int x1 = width, x2 = -1, y1 = height, y2 = -1, found = 0;
+    for (int y = 0; y < height; y += 4)
+      for (int x = 0; x < width; x += 4) {
+        const nbt::ui::Hit hit = renderer.hit(x, y);
+        if (hit.kind != nbt::ui::Hit::kSlot || hit.index != view.journal.first + i) continue;
+        ++found;
+        if (x < x1) x1 = x;
+        if (x > x2) x2 = x;
+        if (y < y1) y1 = y;
+        if (y > y2) y2 = y;
+      }
+    const int across = (x2 - x1) / 4 + 1, down = (y2 - y1) / 4 + 1;
+    if (found && found == across * down && across * 4 >= width / 6 && down * 4 >= height / 14) continue;
+    fprintf(stderr, "slot %u: %d places, %d x %d\n", static_cast<unsigned>(i), found, across, down);
+    return false;
+  }
+  return true;
+}
+
 int main(int argc, char** argv) {
-  if (argc != 2) return 2;
+  if (argc != 2 && argc != 4) return 2;
+  const int width = argc == 4 ? atoi(argv[2]) : 1280, height = argc == 4 ? atoi(argv[3]) : 480;
+  if (width < 320 || width > 1920 || height < 240 || height > 1080) return 2;
   nbt::ui::set_motion(false);
   // The car's values, as NBT Manager writes them.
   crew::Car car;
   if (!car.start()) return 1;
   car.look(1);
-  static unsigned char pixels[1280 * 480 * 4];
+  static unsigned char pixels[1920 * 1080 * 4];
   nbt::ui::Frame frame;
   frame.pixels = reinterpret_cast<decltype(frame.pixels)>(pixels);
-  frame.width = 1280;
-  frame.height = 480;
-  frame.stride = 1280 * 4;
+  frame.width = static_cast<size_t>(width);
+  frame.height = static_cast<size_t>(height);
+  frame.stride = frame.width * 4;
   static crew::View view;
   crew::Painter painter;
   painter.cut = &report_cut;
@@ -54,6 +80,7 @@ int main(int argc, char** argv) {
   do {                                                                                       \
     painter.show(view, page);                                                                \
     if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1;    \
+    if (!touch(renderer, view, width, height)) return 1;                                     \
   } while (0)
 
   static crew::Memory memory;

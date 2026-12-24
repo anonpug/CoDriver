@@ -44,7 +44,10 @@ bool Speaker::say(Cue cue, uint64_t now) {
   cue_ = cue;
   line_ = lines.lines[pick];
   reader_.start(line_);
-  if (!(line_.moods & kRare)) turn_[cue] = pick + 1;  // the turns go on where they were
+  if (!(line_.moods & kRare)) {  // after a rare one the turns go on where they were
+    turn_[cue] = pick + 1;
+    if (keep_) (void)link_.put_turns(turn_, kCueCount);
+  }
   sent_ = 0;
   started_ = pumped_ = now;
   state_ = kSending;

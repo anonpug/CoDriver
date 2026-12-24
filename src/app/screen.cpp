@@ -267,7 +267,7 @@ void view_journal(const Journal& j, size_t focus, View* v) {
     snprintf(v->status, sizeof(v->status), "%u of %u", static_cast<unsigned>(focus + 1), static_cast<unsigned>(j.count));
     v->status_tone = kMuted;
   }
-  put(v->footer, "Newest first");
+  put(v->footer, j.count ? "The whole line is below the list" : "He writes down what he says and sees");
   put(v->keys, "BACK: CAR TEST");
 }
 

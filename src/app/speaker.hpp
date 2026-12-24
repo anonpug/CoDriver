@@ -20,9 +20,15 @@ class Speaker {
  public:
   /* `mine`: the file this process tells its lines in; `other`: the other's. */
   Speaker(const Link& link, const char* mine, const char* other)
-      : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), mood_(kCheeky), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
+      : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), mood_(kCheeky), keep_(false), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
         last_(kNotYet) {
     for (int i = 0; i < kCueCount; ++i) turn_[i] = 0;
+  }
+  /* Goes on with the lines where the last run stopped, and keeps the place:
+   * the head unit starts anew with every drive. */
+  void keep_turns() {
+    keep_ = true;
+    (void)link_.get_turns(turn_, kCueCount);
   }
   void set_mood(Mood mood) { mood_ = mood; }
   /* The next of the cue's lines for the mood. False while another is being said, here or
@@ -52,6 +58,7 @@ class Speaker {
   VoiceReader reader_;
   size_t turn_[kCueCount];  // the last line said, from 1; 0: none
   Mood mood_;
+  bool keep_;
   size_t sent_;
   uint64_t started_, pumped_, waiting_since_;
   State state_;

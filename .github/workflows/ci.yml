@@ -49,7 +49,7 @@ jobs:
       - if: matrix.kind == 'test'
         run: make -C app -j"$(nproc)" host
       - if: matrix.kind == 'test'
-        run: make -C app test check-static-init
+        run: make -C app test check-static-init gallery
       - if: matrix.kind == 'asan'
         run: make -C app -j"$(nproc)" test-asan
 

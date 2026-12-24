@@ -111,6 +111,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   Codriver codriver;
   OilWarm oil;
   Speaker speaker(link, "words", "words-screen");
+  speaker.keep_turns();
   Memory* const memory = new Memory();  // kept until the end; too large for the stack
   (void)link.get_memory(memory);
   Phone* const phone = new Phone();
@@ -119,6 +120,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   uint64_t speak_at = 0, wish_at = 0;
   Pair answer = {0, started, 0};
   bool oil_due = false;
+  CarTime seen = car.time();  // when the car was last awake: a drive that its sleep ended was over then
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();
     Pair wish;
@@ -141,7 +143,8 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       codriver.set_start(car.hour(), greeting(*memory, car.time()));
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));
       if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now, true);
-      if (note_trip(codriver, car.time(), link, memory)) phone->renew();
+      if (note_trip(codriver, seen, link, memory)) phone->renew();
+      seen = car.time();
     }
     // "Oil's warm" can wait for its turn.
     if (oil_due && !codriver.wanted(kOilWarm)) oil_due = false;
@@ -180,7 +183,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     nanosleep(&rest, NULL);
   }
   codriver.end_drive();
-  (void)note_trip(codriver, car.time(), link, memory);
+  (void)note_trip(codriver, seen, link, memory);
   delete phone;
   delete memory;
   lifecycle.close_fds();

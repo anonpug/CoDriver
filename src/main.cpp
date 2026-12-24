@@ -166,6 +166,11 @@ void Screen::fill(uint64_t now) {
   listen(now);
   focus_[place_] = page_.focus;
   size_t slots = 0;
+  if (!drive_at_ || now - drive_at_ >= 2000) {
+    drive_at_ = now;
+    has_drive_ = link_.get_memory(&memory_) && memory_.count;
+    if (!has_drive_ && place_ == kDriveLayout) back();
+  }
   if (place_ == kJournalLayout) {
     if (!journal_at_ || now - journal_at_ >= 1000) {
       char text[4096];
@@ -180,10 +185,6 @@ void Screen::fill(uint64_t now) {
     slots = kDriveButtons;
     view_drive(memory_, &view_);
   } else {
-    if (!drive_at_ || now - drive_at_ >= 2000) {
-      drive_at_ = now;
-      has_drive_ = link_.get_memory(&memory_) && memory_.count;
-    }
     Shown s;
     memset(&s, 0, sizeof(s));
     s.car = &car_;
