@@ -151,7 +151,7 @@ class Codriver {
   double turn_peak_;
   uint64_t turn_since_;
   bool pushing_, push_seen_;
-  Lasting lock_, crawl_, hop_;
+  Lasting lock_, crawl_, hop_, fuel_step_;
   Lasting cold_revs_, high_revs_, engine_hot_, oil_hot_, low_fuel_, reverse_, standing_, resting_;
   Recent corners_, stops_, hard_stops_, backs_;
   bool reversing_, stopped_, waited_;

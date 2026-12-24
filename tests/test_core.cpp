@@ -467,7 +467,9 @@ static void little_things() {
     d.set(kFuel, 20);
     d.rolling();
     d.run(60);
-    d.set(kFuel, 25);  // it sloshes
+    d.set(kFuel, 0);  // an odd value, and it sloshes
+    d.run(1);
+    d.set(kFuel, 25);
     d.run(10);
     d.set(kFuel, 20);
     d.run(10);

@@ -24,6 +24,7 @@ const double kOilHotAt = 130;                    // C, above what hard driving t
 const double kLowFuelAt = 8, kRefuelled = 15;    // litres
 const double kFreezingAt = 3, kHotAt = 35;       // C
 const double kFilledUp = 12;                     // litres more than before: a tank half full sloshes less
+const double kSlosh = 6;                         // litres
 const double kLockAt = 360, kLockFrom = 5, kLockTo = 30;  // degrees of the wheel; km/h
 const double kCrawlTo = 15;                      // km/h
 const double kCruiseAt = 85, kCruiseBand = 6;    // km/h
@@ -174,6 +175,7 @@ void Codriver::start_anew(bool new_drive) {
   reverse_.clear();
   standing_.clear();
   resting_.clear();
+  fuel_step_.clear();
   lock_.clear();
   crawl_.clear();
   hop_.clear();
@@ -356,10 +358,12 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
 Cue Codriver::condition(const Reading* r, uint64_t now) {
   const bool low = low_fuel_.look(r[kFuel].known && r[kFuel].raw <= kLowFuelAt, now, 10000);
   if (r[kFuel].known && r[kFuel].raw >= kRefuelled) fuel_said_ = false;
-  if (r[kFuel].known && r[kSpeed].known && r[kSpeed].raw >= kRolling) {
-    if (fuel_before_ >= 0 && r[kFuel].raw >= fuel_before_ + kFilledUp) refuelled_ = true;
-    fuel_before_ = r[kFuel].raw;
-  }
+  // Looked at on the move. A step has to last: one odd value fills no tank.
+  const bool gauge = r[kFuel].known && r[kSpeed].known && r[kSpeed].raw >= kRolling;
+  const double step = gauge && fuel_before_ >= 0 ? r[kFuel].raw - fuel_before_ : 0;
+  const bool stepped = fuel_step_.look(fabs(step) >= kSlosh, now, 10000);
+  if (stepped && step >= kFilledUp) refuelled_ = true;
+  if (gauge && (stepped || fabs(step) < kSlosh)) fuel_before_ = r[kFuel].raw;
   if (!parked_ && hour_before_ == 23 && hour_ == 0) midnight_ = true;
   if (hour_ != 0) midnight_ = false;
   hour_before_ = hour_;
