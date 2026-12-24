@@ -160,6 +160,7 @@ launch_18|k|That was brisk. My biscuit's in two halves now.
 launch_19|ch|Bavaria just called! They'd like their neck back!
 launch_20|c|That's German engineering! And that was Scottish screaming!
 launch_21|k|So that's what the engineers in Munich do all day.
+launch_22|ch|Whoa! Both kidneys! Mine, and the ones on the grille!
 push_1|ch|Oh, hello! Who woke you up?
 push_2|ch|Where are we going? Is there cake?
 push_3|ch|There go my notes! Straight out the window! Three weeks of work!
@@ -289,6 +290,7 @@ cruise_9|ch|Still straight! I've counted my fingers twice! Same answer both time
 cruise_10|k|Long straight. I've alphabetised the glovebox.
 cruise_11|ch|Look at us, leaving a gap! In a BMW! Who are you?
 cruise_12|k|I've read the whole owner's manual. The ending is weak.
+cruise_13|c|I've been playing with the indicator! It works! It's like new! Barely used!
 traffic_1|ch|Stuck in traffic! We are being overtaken by a man with a sandwich!
 traffic_2|ch|Go! Stop! Go! Stop! My granny is winning this rally! On foot!
 traffic_3|ch|Nobody is moving! This isn't a stage, it's a car park!
@@ -303,6 +305,7 @@ traffic_11|k|Traffic. I'd get out and direct it, but I've no idea how.
 traffic_12|ch|The ultimate sitting machine! That's what we've got here!
 traffic_13|c|All these horses, and we're being overtaken by an actual horse!
 traffic_14|k|All that horsepower, and we're moving like a sofa.
+traffic_15|k|Traffic. Let somebody in. They'll tell their grandchildren about it.
 crawl_1|ch|Are we looking for a space, or just browsing?
 crawl_2|ch|I've just been overtaken by a pigeon! It was walking!
 crawl_3|c|This slow, I can read the number plates to my mum!
@@ -353,6 +356,7 @@ mode_7|k|New mode. Same driver, though.
 mode_8|k|Different settings. I'll tighten my belts.
 mode_9|ch|You pressed a button! In a BMW! There are only four hundred left to try!
 mode_10|k|New mode. I felt the car put its serious face on.
+mode_11|ch|You pressed a button! In a BMW! That's usually a subscription!
 low_fuel_1|ch|Fuel's low! I am not pushing! I have tiny arms!
 low_fuel_2|ch|Low fuel! Next stop, please! And get me a pasty!
 low_fuel_3|ch|Fuel is low! She's running on fumes and optimism!
@@ -398,6 +402,7 @@ long_drive_4|k|That's another hour done. Fancy a wee break?
 long_drive_5|k|Another hour gone. My legs have gone too. Let's stop soon.
 long_drive_6|ch|Another hour done! I've run out of songs! And snacks! And legs!
 long_drive_7|k|That's another hour. A stretch would do us both good.
+long_drive_8|k|Another hour. If the seats are heated, I'm never leaving. But do take a break.
 midnight_1|ch|It's midnight! I'm about to turn into a pumpkin! A very loud pumpkin!
 midnight_2|h|It is midnight, and they are still going! Incredible scenes!
 midnight_3|k|Midnight. If you're tired, let's stop. I'm sleepy enough for two.
