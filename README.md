@@ -14,7 +14,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## What it does
 
-- **433 lines**, with rare ones, and some for holidays.
+- **483 lines**, with rare ones, some for holidays, and jokes about BMWs.
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
 - **Mood**, in NBT Manager's settings for CoDriver: cheeky, hyped or calm.

@@ -34,6 +34,11 @@ start_19|h|The flag is up! The crowd goes quiet! And here they come!
 start_20|cr|Quick question! Which one of us has the licence? You? Great! Off we go!
 start_21|k|Belts, mirrors, biscuits. That's everything. Off we go.
 start_22|k|Right, then. You drive, I'll worry.
+start_23|ch|Welcome aboard! It's a BMW, so yes, the indicators do work! I checked!
+start_24|c|A BMW! My mum said I'd never make it! Look at me now, mum!
+start_25|h|Out of the gate in the BMW! Just listen to that crowd!
+start_26|k|BMW, belts, biscuits. The three Bs. Off we go.
+start_27|cr|I told everyone I drive a BMW! Please don't tell them I just sit in it!
 morning_start_1|ch|Good morning! I've had four coffees and I can hear colours!
 morning_start_2|ch|Morning! One of us is awake! I really hope it's you!
 morning_start_3|ch|Early start! Gently, please! My breakfast hasn't settled!
@@ -42,6 +47,7 @@ morning_start_5|c|It's morning! My eyes are open! That's all I can promise!
 morning_start_6|k|Morning! No coffee for me, I've seen you drive.
 morning_start_7|k|Early stage today. My eyes are open. Are yours?
 morning_start_8|k|Good morning. Gently, please. I've just had breakfast.
+morning_start_9|ch|Good morning! Do these seats heat up? My bottom is still asleep!
 night_start_1|ch|Night stage! Lights on! I'm not scared, you're scared!
 night_start_2|ch|It's pitch black out there! Hold my hand! Actually, no, hold the wheel!
 night_start_3|ch|Night stage! If you see two eyes in the road, that's a deer! Or my ex!
@@ -50,6 +56,7 @@ night_start_5|c|It's so dark out here! Is that my hand? Hello, hand!
 night_start_6|k|Night stage. Lights on, eyes wide.
 night_start_7|k|It's dark out there. I'll be the brave one.
 night_start_8|k|Night stage. Watch out for deer. They never read the notes.
+night_start_9|c|Even in the dark, everyone knows it's a BMW! It's the nose!
 
 # Setting off, and he remembers the drives before (core/memory.hpp)
 back_soon_1|ch|Back already? I hadn't even taken my helmet off!
@@ -102,6 +109,7 @@ oil_warm_8|chi|Oil's hit one hundred and eighty degrees! That's not oil, that's 
 oil_warm_9|chm|Oil's past eighty degrees! That's not oil, that's soup!
 oil_warm_10|ki|Oil's at one hundred and eighty degrees. Ready when you are.
 oil_warm_11|km|Oil's past eighty degrees. Ready when you are.
+oil_warm_12|ch|Oil's warm! The Bavarian soup is ready!
 oil_cold_1|ch|Whoa, whoa, whoa! The oil's still cold!
 oil_cold_2|ch|Cold oil! Cold oil! You don't sprint straight out of bed, do you?
 oil_cold_3|ch|Easy! That oil's still thick as custard!
@@ -127,6 +135,8 @@ high_revs_7|k|That was loud. The sheep are looking at us.
 high_revs_8|k|She's singing! I nearly joined in.
 high_revs_9|c|Oh, that sound! I want it played at my wedding!
 high_revs_10|k|Lovely noise. My fillings are humming along.
+high_revs_11|ch|That's not an engine! That's a Bavarian opera!
+high_revs_12|k|Ah, Bavarian music. No lederhosen required.
 
 # Speed changes
 launch_1|ch|Woah! What a launch! My eyebrows are still back at the lights!
@@ -147,6 +157,9 @@ launch_15|ch|Oof! My hat's in the boot! How is it in the boot?
 launch_16|c|I left my stomach a note! It'll catch the next bus!
 launch_17|h|And they're gone! Did you see that? I didn't! I blinked!
 launch_18|k|That was brisk. My biscuit's in two halves now.
+launch_19|ch|Bavaria just called! They'd like their neck back!
+launch_20|c|That's German engineering! And that was Scottish screaming!
+launch_21|k|So that's what the engineers in Munich do all day.
 push_1|ch|Oh, hello! Who woke you up?
 push_2|ch|Where are we going? Is there cake?
 push_3|ch|There go my notes! Straight out the window! Three weeks of work!
@@ -158,6 +171,8 @@ push_8|k|There go my notes. Out the window.
 push_9|ch|Hold my flask! No, really, hold it! It's leaking!
 push_10|c|I felt that in my moustache! The one I'm still growing!
 push_11|k|Brisk. I'll put the lid back on my tea.
+push_12|ch|Somewhere in Munich, an engineer just smiled!
+push_13|k|Typical BMW. One minute you're chatting, the next you're elsewhere.
 brake_1|ch|Massive stop! I have just met my breakfast again!
 brake_2|ch|The brakes work! I repeat, the brakes work!
 brake_3|ch|Ooft! My eyeballs just touched the windscreen!
@@ -176,12 +191,15 @@ brake_15|ch|My sunglasses are now the windscreen's sunglasses!
 brake_16|c|Whoa! I've just high fived the dashboard! With my forehead!
 brake_17|h|Down she comes! All the way down! Oh, what a stop!
 brake_18|k|That's my tea on the dashboard. All of it.
+brake_19|ch|Good brakes, these Germans! Punctual!
+brake_20|k|German brakes. They arrived exactly on time.
 many_stops_1|ch|That's three big stops! Do the brakes owe you money?
 many_stops_2|ch|Again with the big stop! My seat belt wants a pay rise!
 many_stops_3|c|Three big ones! I've left my face on this windscreen so often, it's art!
 many_stops_4|h|Another big stop! And another! And another! Somebody count these!
 many_stops_5|k|Three big stops. Shall we leave a bit more room in front?
 many_stops_6|k|Again? My neck would like a quiet word with you.
+many_stops_7|c|Three big stops! Even the kidney grille is out of breath!
 
 # Corners
 corner_1|ch|Oh, that was gorgeous! What a corner! I want that one framed!
@@ -204,6 +222,10 @@ corner_17|c|Beautiful! I'd marry that corner! It's already taken!
 corner_18|h|Oh, that is lovely! That is lovely, lovely stuff!
 corner_19|cr|That corner was so good I forgave my brother!
 corner_20|k|Very neat. I've drawn a little heart in the notes.
+corner_21|ch|Lovely! That's what the B stands for! Bendy!
+corner_22|c|Did you use the indicator? In a BMW? I'm calling the newspapers!
+corner_23|h|Oh, the BMW just glides through! Beautiful! Beautiful!
+corner_24|k|Nicely balanced. The car, I mean. You're doing fine too.
 big_corner_1|ch|Woah! My face is stuck to the window! Peel me off!
 big_corner_2|ch|That was so much corner! I need a lie down!
 big_corner_3|ch|Easy, easy! My mum is watching this one!
@@ -218,6 +240,8 @@ big_corner_11|k|I saw my whole life there. Some of it was good.
 big_corner_12|ch|Whoa! My sandwich just changed seats!
 big_corner_13|c|Easy! I think my shoes are on the wrong feet now!
 big_corner_14|k|Gently. I've got soup on the go here.
+big_corner_15|ch|Easy! The BMW's glued to the road! My lunch isn't!
+big_corner_16|k|The BMW liked that. I'd like to sit down. Oh, I am.
 twisty_1|ch|What a road! My notes are now origami!
 twisty_2|ch|Left! Right! Left! Right! I've no idea! I'm just shouting!
 twisty_3|ch|So many corners! My lunch has done two extra laps!
@@ -226,6 +250,8 @@ twisty_5|c|My notes just say wiggly! Very, very wiggly!
 twisty_6|k|Now that was what I call a road. My notes are in knots.
 twisty_7|k|Left, right, left, right. I've lost my place in the notes.
 twisty_8|k|So many corners. I need a biscuit.
+twisty_9|ch|This car was made for this road! I was made for a sofa!
+twisty_10|k|The car's enjoying this. One of us should.
 full_lock_1|ch|Round we go! I feel like a sock in a washing machine!
 full_lock_2|ch|That's a lot of steering! Is there any wheel left?
 full_lock_3|h|Round, and round, and round she comes! Lovely stuff!
@@ -248,6 +274,9 @@ smooth_11|k|Beautifully smooth. My tea is still in the cup.
 smooth_12|ch|Oh, this is lovely! I've started knitting! It's a scarf for the gearbox!
 smooth_13|c|So calm! A butterfly just asked if we're all right!
 smooth_14|k|Very smooth. I've stopped holding the door.
+smooth_15|ch|So smooth! People will think we've borrowed the car!
+smooth_16|c|A calm BMW driver! Quick, somebody take a photo! Nobody will believe me!
+smooth_17|k|A BMW, driven politely. I may need to sit down.
 cruise_1|ch|Straight on! Straight on! Still straight! I trained years for this!
 cruise_2|ch|What a straight! I've named all the lamp posts! That one was Gary!
 cruise_3|ch|I spy, with my little eye, something beginning with R! It's road! It's always road!
@@ -258,6 +287,8 @@ cruise_7|k|Straight on. And straight on. I trained for years for this.
 cruise_8|k|I spy, with my little eye, something beginning with R. It's road.
 cruise_9|ch|Still straight! I've counted my fingers twice! Same answer both times!
 cruise_10|k|Long straight. I've alphabetised the glovebox.
+cruise_11|ch|Look at us, leaving a gap! In a BMW! Who are you?
+cruise_12|k|I've read the whole owner's manual. The ending is weak.
 traffic_1|ch|Stuck in traffic! We are being overtaken by a man with a sandwich!
 traffic_2|ch|Go! Stop! Go! Stop! My granny is winning this rally! On foot!
 traffic_3|ch|Nobody is moving! This isn't a stage, it's a car park!
@@ -269,6 +300,9 @@ traffic_8|k|Stop. Go. Stop. My granny's winning this rally.
 traffic_9|k|We'll lose no time here. Nobody's moving.
 traffic_10|ch|I know this bumper so well now! I'm invited to its wedding!
 traffic_11|k|Traffic. I'd get out and direct it, but I've no idea how.
+traffic_12|ch|The ultimate sitting machine! That's what we've got here!
+traffic_13|c|All these horses, and we're being overtaken by an actual horse!
+traffic_14|k|All that horsepower, and we're moving like a sofa.
 crawl_1|ch|Are we looking for a space, or just browsing?
 crawl_2|ch|I've just been overtaken by a pigeon! It was walking!
 crawl_3|c|This slow, I can read the number plates to my mum!
@@ -286,6 +320,8 @@ waiting_8|k|Take your time, traffic light. We've only got a rally to win.
 waiting_9|ch|I've made friends with the car next to us! His name is Keith!
 waiting_10|cr|This light has been red so long, it's vintage!
 waiting_11|k|Still red. I'm starting to respect it.
+waiting_12|ch|Still red! Great! More time for people to look at our BMW!
+waiting_13|k|Still red. I've polished the little blue and white badge. Twice.
 
 # The car and the day
 reverse_1|ch|Reverse? The stage goes the other way! I have it in writing!
@@ -298,12 +334,15 @@ reverse_7|k|Going backwards. Bold strategy.
 reverse_8|k|Backing up. Look behind you, I can't see a thing.
 reverse_9|c|Backwards! That's my good side!
 reverse_10|k|Backwards it is. I'll read the notes from the end.
+reverse_11|ch|Backwards in a BMW! Now they can finally see our good side!
 shuffle_1|ch|Forwards! Backwards! Forwards! Are we parking or ironing the road?
 shuffle_2|ch|Backwards again! I'm getting seasick, and we're on land!
 shuffle_3|c|Third go! No rush! I've ordered us a pizza!
 shuffle_4|h|Backwards, forwards, backwards! It's a dance! It's a beautiful dance!
 shuffle_5|k|Third time lucky. I'm not looking.
 shuffle_6|k|Back again? Take your time. I've brought a book.
+shuffle_7|ch|One space, please! I know it's a BMW, but just the one space!
+shuffle_8|k|One parking space is enough. I don't care what the other BMWs do.
 mode_1|ch|Ooh! You pressed a button! What does it do? Tell me everything!
 mode_2|ch|New mode! Same driver! Fingers crossed!
 mode_3|ch|New settings! Shall I hold on to something?
@@ -312,6 +351,8 @@ mode_5|c|You pressed the button! I've been told never to press the button!
 mode_6|k|Ooh, you pressed a button. What are we up to?
 mode_7|k|New mode. Same driver, though.
 mode_8|k|Different settings. I'll tighten my belts.
+mode_9|ch|You pressed a button! In a BMW! There are only four hundred left to try!
+mode_10|k|New mode. I felt the car put its serious face on.
 low_fuel_1|ch|Fuel's low! I am not pushing! I have tiny arms!
 low_fuel_2|ch|Low fuel! Next stop, please! And get me a pasty!
 low_fuel_3|ch|Fuel is low! She's running on fumes and optimism!
@@ -324,12 +365,15 @@ low_fuel_9|chi|Two gallons left, maybe! I've got more tea than that in my flask!
 low_fuel_10|chm|Eight liters left, maybe! I've got more tea than that in my flask!
 low_fuel_11|ki|About two gallons left, or less. Worth a stop soon.
 low_fuel_12|km|About eight liters left, or less. Worth a stop soon.
+low_fuel_13|ch|Fuel's low! And she only drinks the good stuff! Bring your wallet!
+low_fuel_14|k|Fuel's low. The BMW would like the expensive one, please.
 refuel_1|ch|Full of fuel! She's heavier, she's happier, and I smell like a pump!
 refuel_2|ch|We've got fuel! Did you get me a snack? You didn't get me a snack!
 refuel_3|c|Fresh fuel! I'll have what she's having! No! Wait! I won't!
 refuel_4|h|Fuel is in, and they're back on the stage! What a stop!
 refuel_5|k|Fuelled up. That's one less thing to worry about.
 refuel_6|k|Tank's happy again. I'd still like those crisps.
+refuel_7|ch|A full tank! For a BMW, that's basically a romantic dinner!
 freezing_1|ch|It's near freezing. Could be ice. Be gentle. I'm very fragile.
 freezing_2|ch|It's cold out there. Watch for ice, especially on bridges.
 freezing_3|c|It's freezing out there. Watch for ice. My nose has already gone.
@@ -337,6 +381,7 @@ freezing_4|k|It's near freezing. Could be ice. Be gentle.
 freezing_5|k|Cold out there. Watch for ice, especially on bridges.
 freezing_6|chki|It's under forty degrees out there. Watch for ice. My teeth are chattering.
 freezing_7|chkm|It's three degrees or less out there. Watch for ice. My teeth are chattering.
+freezing_8|ck|Icy out there, maybe. Gently, please. The bumpers on these cost a fortune.
 hot_day_1|ch|It's roasting outside! I'm eighty percent soup in this suit!
 hot_day_2|ch|It's so hot out there! My ice cream lasted four seconds!
 hot_day_3|c|It's so hot, the seat and I have become one!
@@ -434,6 +479,7 @@ short_hop_3|c|We could have pushed it here! Well, you could have! Tiny arms!
 short_hop_4|h|And it's over already! What a sprint that was!
 short_hop_5|k|Short stage. I hadn't even opened my biscuits.
 short_hop_6|k|That was quick. I was still looking for page one.
+short_hop_7|ch|That's it? The BMW hadn't even found its sunglasses!
 
 # Parked: and otherwise
 finish_1|ch|And that's the finish! We're alive! I owe my mum a phone call!
@@ -455,6 +501,10 @@ finish_16|c|That's us done! I'll be in the glovebox if you need me!
 finish_17|cr|Finished! I've just checked the notes! They were a takeaway menu!
 finish_18|k|That's the stage. I'll put the kettle on.
 finish_19|k|And we're done. My knuckles are nearly pink again.
+finish_20|ch|Parked! In one space! In a BMW! I've never been so proud!
+finish_21|c|That's the finish! Give the BMW a pat! Not there! That's hot!
+finish_22|h|The BMW is home! What a car! What a crew! What a day!
+finish_23|k|Parked. Walk away, and look back at it once. Everyone does.
 long_finish_1|ch|What a stage! My backside went numb an hour ago!
 long_finish_2|ch|That was a long one! Well driven! Now help me out of this seat!
 long_finish_3|c|We made it! What year is it? Who's president?
