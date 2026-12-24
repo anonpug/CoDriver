@@ -27,10 +27,20 @@ long long days_of(int y, int m, int d) {
 Cue holiday(const CarTime& t) {
   if (t.month == 12 && (t.day == 24 || t.day == 25)) return kChristmas;
   if (t.month == 1 && t.day == 1) return kNewYear;
+  if (t.month == 2 && t.day == 14) return kValentines;
+  if (t.month == 4 && t.day == 1) return kAprilFools;
   if (t.month == 10 && t.day == 31) return kHalloween;
   if (t.month == 7 && t.day == 4) return kIndependence;
   // The fourth Thursday; 1970 began on one.
   if (t.month == 11 && t.day >= 22 && t.day <= 28 && days_of(t.year, t.month, t.day) % 7 == 0) return kThanksgiving;
+  return kCueCount;
+}
+
+/* The first drive of a Monday morning, and of a Friday from three o'clock on. */
+Cue weekday(const CarTime& t, long long last) {
+  const long long today = minutes_of(t) / kDay, day = today % 7;  // 0: a Thursday
+  if (day == 4 && t.hour >= 5 && t.hour < 12 && last < today * kDay) return kMonday;
+  if (day == 1 && t.hour >= 15 && last < today * kDay + 15 * 60) return kFriday;
   return kCueCount;
 }
 
@@ -70,10 +80,11 @@ Cue greeting(const Memory& m, const CarTime& now) {
   for (size_t i = 0; i < m.count; ++i) before += m.drives[i].when > 0 && m.drives[i].when / kDay == today;
   if (!before && holiday(now) != kCueCount) return holiday(now);
   const long long last = m.count ? m.drives[m.count - 1].when : 0;
-  if (last <= 0 || at < last) return kCueCount;  // the clock was set back
+  if (last <= 0) return weekday(now, 0);
+  if (at < last) return kCueCount;  // the clock was set back
   if (at - last <= kQuickStop) return kBackSoon;
   if (at - last >= kDaysAway) return kLongTime;
-  return before + 1 >= kManyDrives ? kBusyDay : kCueCount;
+  return before + 1 >= kManyDrives ? kBusyDay : weekday(now, last);
 }
 
 Cue look_back(const Memory& m, const DriveRecord& d) {

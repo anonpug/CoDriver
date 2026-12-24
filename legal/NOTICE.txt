@@ -406,6 +406,18 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ========================================================================
 
+The co-driver's voice
+
+A computer voice, no real person's. Based in part on one speaker (p254) of this corpus, changed for the purpose. No
+recording of the corpus is included:
+
+Christophe Veaux, Junichi Yamagishi, Kirsten MacDonald, "CSTR VCTK Corpus: English Multi-speaker Corpus for CSTR Voice
+Cloning Toolkit (version 0.92)", The Centre for Speech Technology Research (CSTR), University of Edinburgh, 2019,
+https://doi.org/10.7488/ds/2645. Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+
+========================================================================
+
 libretro.h (libretro API header), used by libnbt-retro
 third_party/libretro-common, https://github.com/libretro/libretro-common
 

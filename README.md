@@ -2,7 +2,7 @@
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
 
-A rally co-driver for your BMW. He talks over your music about how you drive: launches, big stops, corners, smooth stretches, traffic jams, long red lights, low fuel, and high revs on cold oil. "Lovely line! I barely spilled my tea! Barely!"
+A rally co-driver for your BMW. He talks over your music about how you drive: launches, big stops, corners, smooth stretches, traffic jams, long red lights, parking in three goes, a full tank, low fuel, and high revs on cold oil. "Lovely line! I barely spilled my tea! Barely!"
 
 He knows nothing about the road ahead, so he only comments on what has just happened. **Never drive by what he says.**
 
@@ -14,7 +14,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## What it does
 
-- **335 lines**, with rare ones, and some for holidays.
+- **433 lines**, with rare ones, and some for holidays.
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
 - **Mood**, in NBT Manager's settings for CoDriver: cheeky, hyped or calm.

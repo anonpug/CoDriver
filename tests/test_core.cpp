@@ -409,6 +409,117 @@ static void more_driving() {
 }
 
 /* What went wrong once, or could. */
+/* What a drive does besides: parking, turning round, crawling, filling up. */
+static void little_things() {
+  {  // the third hard stop in five minutes, and again only after three more
+    Drive d;
+    d.rolling();
+    for (int i = 0; i < 4; ++i) {
+      d.to(60, 12);
+      d.run(30);
+      d.to(10, 3);
+      d.run(5);
+    }
+    CHECK(d.said[kBrake] == 3 && d.said[kManyStops] == 1);
+  }
+  {  // three times backwards in a row
+    Drive d;
+    d.rolling();
+    d.to(0, 9);
+    for (int i = 0; i < 3; ++i) {
+      d.set(kGear, 2);
+      d.run(12);
+      d.set(kGear, 5);
+      d.run(15);
+    }
+    CHECK(d.said[kReverse] == 1 && d.said[kShuffle] == 1);
+  }
+  {  // turning round, not parking
+    Drive d;
+    d.rolling();
+    d.set(kWheel, -480);
+    d.run(5);  // too fast for it to be true
+    d.set(kWheel, 0);
+    CHECK(!d.said[kFullLock]);
+    d.to(15, 8);
+    d.set(kWheel, -480);
+    d.run(1);
+    d.set(kWheel, 100);
+    d.run(10);
+    CHECK(!d.said[kFullLock]);
+    d.set(kWheel, 480);
+    d.run(4);
+    d.set(kWheel, 0);
+    d.run(30);
+    CHECK(d.said[kFullLock] == 1);
+  }
+  {  // crawling along, once in a while
+    Drive d;
+    d.rolling();
+    d.to(8, 9);
+    d.run(60);
+    CHECK(!d.said[kCrawl]);
+    d.run(200);
+    CHECK(d.said[kCrawl] == 1);
+  }
+  {  // filled up, also with the gauge at nothing while the car wakes up
+    Drive d;
+    d.set(kFuel, 20);
+    d.rolling();
+    d.run(60);
+    d.set(kFuel, 25);  // it sloshes
+    d.run(10);
+    d.set(kFuel, 20);
+    d.run(10);
+    d.to(0, 9);
+    d.set(kFuel, 0);
+    d.run(5);
+    d.set(kFuel, 20);
+    d.to(60, 12);
+    d.run(60);
+    CHECK(!d.said[kRefuel]);
+    d.to(0, 9);
+    d.set(kFuel, 50);
+    d.run(5);
+    d.to(60, 12);
+    d.run(120);
+    CHECK(d.said[kRefuel] == 1);
+  }
+  {  // midnight on the road
+    Drive d;
+    d.codriver.set_start(23, kCueCount);
+    d.run(2);
+    d.to(60, 12);
+    d.run(120);
+    d.codriver.set_start(0, kCueCount);
+    d.run(120);
+    CHECK(d.said[kMidnight] == 1);
+    Drive later;  // and not when setting off after it
+    later.codriver.set_start(0, kCueCount);
+    later.run(2);
+    later.to(60, 12);
+    later.run(200);
+    CHECK(!later.said[kMidnight]);
+  }
+  {  // a very short drive; only moving the car is none
+    Drive d;
+    d.rolling();
+    d.run(20);
+    d.to(0, 9);
+    d.set(kGear, 3);
+    d.run(120);
+    CHECK(d.said[kShortHop] == 1 && !d.reports() && !d.said[kFinish]);
+    Drive moved;
+    moved.run(2);
+    moved.to(25, 6);
+    moved.run(5);
+    moved.to(0, 6);
+    moved.set(kGear, 3);
+    moved.run(120);
+    CHECK(!moved.said[kShortHop]);
+  }
+}
+
 static void corner_cases() {
   {  // a warning, a start and a finish wait for the line being said
     Drive d;
@@ -470,7 +581,7 @@ static void corner_cases() {
     d.to(0, 8);
     d.set(kGear, 3);
     d.run(3 * 3600);
-    CHECK(d.total() == 1);
+    CHECK(d.total() == 2 && d.said[kShortHop] == 1);
     d.set(kGear, 5);
     d.to(40, 10);
     d.run(100);
@@ -804,6 +915,9 @@ static void memories() {
   CHECK(greeting(m, at(2026, 12, 25, 9, 0)) == kChristmas && greeting(m, at(2027, 1, 1, 0, 10)) == kNewYear);
   CHECK(greeting(m, at(2027, 7, 4, 9, 0)) == kIndependence && greeting(m, at(2026, 10, 31, 9, 0)) == kHalloween);
   CHECK(greeting(m, at(2026, 11, 26, 9, 0)) == kThanksgiving && greeting(m, at(2027, 11, 25, 9, 0)) == kThanksgiving);
+  CHECK(greeting(m, at(2027, 2, 14, 9, 0)) == kValentines && greeting(m, at(2027, 4, 1, 9, 0)) == kAprilFools);
+  CHECK(greeting(m, at(2026, 12, 21, 8, 0)) == kMonday && greeting(m, at(2026, 12, 21, 13, 0)) == kCueCount);
+  CHECK(greeting(m, at(2026, 12, 18, 17, 0)) == kFriday && greeting(m, at(2026, 12, 18, 9, 0)) == kCueCount);
   CHECK(greeting(m, at(2026, 11, 19, 9, 0)) == kCueCount && greeting(m, at(2026, 11, 27, 9, 0)) == kCueCount);
   DriveRecord d = {20, 5, 2, 400, 4000, 7, minutes_of(at(2026, 12, 25, 10, 0))};
   remember(d, &m);
@@ -1035,6 +1149,7 @@ int main() {
   driving();
   more_driving();
   corner_cases();
+  little_things();
   restraint();
   reports();
   memories();

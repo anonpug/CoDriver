@@ -23,9 +23,13 @@ const double kEngineHotAt = 118;                 // C, well above a warm engine
 const double kOilHotAt = 130;                    // C, above what hard driving takes it to
 const double kLowFuelAt = 8, kRefuelled = 15;    // litres
 const double kFreezingAt = 3, kHotAt = 35;       // C
+const double kFilledUp = 12;                     // litres more than before: a tank half full sloshes less
+const double kLockAt = 360, kLockFrom = 5, kLockTo = 30;  // degrees of the wheel; km/h
+const double kCrawlTo = 15;                      // km/h
 const double kCruiseAt = 85, kCruiseBand = 6;    // km/h
 const uint64_t kMinute = 60000;
 const uint64_t kStageMs = 3 * kMinute, kLongStageMs = 45 * kMinute;
+const uint64_t kHopMs = 30000;  // on the move for less: only moved the car
 const uint64_t kGapMs = 2000;  // no look at the car for this long: start anew
 // At rest for this long the drive is over: in Park, and where Park is not known.
 const uint64_t kParkedMs = kMinute, kRestMs = 10 * kMinute;
@@ -36,7 +40,7 @@ const uint64_t kModeSettledMs = 10000;  // the car waking up sets its mode too
 
 /* A drive's first or last words: worth saying a little late. */
 bool frames_drive(Cue cue) {
-  return (cue >= kStart && cue <= kThanksgiving) || (cue >= kReportTwo && cue <= kLongFinish);
+  return (cue >= kStart && cue <= kAprilFools) || (cue >= kReportTwo && cue <= kLongFinish);
 }
 
 /* How long until the same thing is said again; 0: whenever it happens. */
@@ -47,9 +51,12 @@ uint64_t again_after(Cue cue) {
     case kReverse:
     case kMode: return 3 * kMinute;
     case kEngineHot:
+    case kShuffle:
     case kOilHot: return 5 * kMinute;
+    case kFullLock:
     case kSmooth:
     case kCruise: return 10 * kMinute;
+    case kCrawl:
     case kTraffic: return 15 * kMinute;
     default: return 0;
   }
@@ -76,7 +83,8 @@ Codriver::Codriver()
       mode_(0), new_mode_(0), mode_known_(false), mode_changing_(false), mode_since_(0),
       mode_first_(0),
       cruise_speed_(0), cruise_ms_(0), moving_ms_(0), smooth_ms_(0), driving_ms_(0),
-      hours_said_(0), fuel_said_(false), weather_said_(false),
+      hours_said_(0), fuel_said_(false), weather_said_(false), hop_said_(false), fuel_before_(-1),
+      refuelled_(false), hour_before_(-1), midnight_(false),
       trip_over_(false) {
   memset(past_, 0, sizeof(past_));
   memset(said_last_, 0, sizeof(said_last_));
@@ -124,6 +132,8 @@ void Codriver::failed(Cue cue, uint64_t now, bool cut_short) {
   said_last_[cue] = 0;
   if (cue == kWaiting) waited_ = false;
   if (cue == kLowFuel) fuel_said_ = false;
+  if (cue == kRefuel) refuelled_ = true;
+  if (cue == kMidnight) midnight_ = true;
   if (cue == kFreezing || cue == kHotDay) weather_said_ = false;
   if (cue == kLongDrive && hours_said_) --hours_said_;
 }
@@ -145,6 +155,10 @@ void Codriver::said(Cue cue) {
   if (cue == kTraffic) stops_.clear();
   if (cue == kWaiting) waited_ = true;
   if (cue == kLowFuel) fuel_said_ = true;
+  if (cue == kRefuel) refuelled_ = false;
+  if (cue == kMidnight) midnight_ = false;
+  if (cue == kManyStops) hard_stops_.clear();
+  if (cue == kShuffle) backs_.clear();
   if (cue == kFreezing || cue == kHotDay) weather_said_ = true;
   if (cue == kLongDrive) ++hours_said_;
   if (cue == kSmooth || cue == kCruise) smooth_ms_ = cruise_ms_ = 0;
@@ -160,6 +174,11 @@ void Codriver::start_anew(bool new_drive) {
   reverse_.clear();
   standing_.clear();
   resting_.clear();
+  lock_.clear();
+  crawl_.clear();
+  hop_.clear();
+  hard_stops_.clear();
+  backs_.clear();
   corners_.clear();
   stops_.clear();
   reversing_ = mode_known_ = mode_changing_ = false;
@@ -175,7 +194,9 @@ void Codriver::start_drive() {
   memset(&trip_, 0, sizeof(trip_));
   moving_ms_ = driving_ms_ = smooth_ms_ = 0;
   hours_said_ = 0;
-  fuel_said_ = weather_said_ = false;
+  fuel_said_ = weather_said_ = hop_said_ = midnight_ = false;
+  hour_before_ = -1;
+  hard_stops_.clear();
   corners_.clear();
   stops_.clear();
 }
@@ -236,6 +257,10 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   const bool backwards = reverse_.look(r[kGear].known && r[kGear].raw == 2, now, 800);
   const bool reversed = backwards && !reversing_;
   reversing_ = backwards;
+  if (reversed) backs_.add(now);
+  const bool lock = lock_.look(r[kWheel].known && fabs(r[kWheel].raw) >= kLockAt && r[kSpeed].known && !backwards &&
+                                   r[kSpeed].raw >= kLockFrom && r[kSpeed].raw <= kLockTo,
+                               now, 2500);
   const bool mode = changed_mode(r[kDriveMode], now);
   // These last: once said, they must not keep him from the rest.
   const Cue warning = hot && !too_soon(kEngineHot, now)    ? kEngineHot
@@ -276,7 +301,7 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
     stops_.add(now);
   }
 
-  const Cue pace = speed_cue(speed, now);
+  Cue pace = speed_cue(speed, now);
   Cue corner = corner_cue(r[kSide], speed, now);
   if (!parked_) {
     note_extremes(r);
@@ -289,6 +314,10 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   if (corner != kCueCount) {
     corners_.add(now);
     if (corners_.within(4, now, kTwistyMs)) corner = kTwisty;
+  }
+  if (pace == kBrake) {
+    hard_stops_.add(now);
+    if (hard_stops_.within(3, now, 5 * kMinute)) pace = kManyStops;
   }
   if (cold || pace != kCueCount || corner != kCueCount) smooth_ms_ = 0;
 
@@ -305,15 +334,21 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
       hold(static_cast<Cue>(kReportTwo + done_.score - 2), now, kHoldMs);
       closing_ = talk_ == kTalkRarely ? kCueCount : last_words;
     }
-  } else if (rested_long) {  // too short a drive for last words
-    end_drive();
+  } else {
+    // A short one ends after a minute's rest; its last words can't wait so long.
+    if (hop_.look(!parked_ && park && moving_ms_ >= kHopMs, now, 1500) && !hop_said_) {
+      hop_said_ = true;
+      if (!quiet_) hold(kShortHop, now, kHoldMs);
+    }
+    if (rested_long) end_drive();
   }
   // The first in this order is said.
   if (warning != kCueCount) return warning;
   if (pace != kCueCount) return pace;
   if (corner != kCueCount) return corner;
   if (sings) return kHighRevs;
-  if (reversed) return kReverse;
+  if (reversed) return backs_.within(3, now, 90000) && !too_soon(kShuffle, now) ? kShuffle : kReverse;
+  if (lock && !too_soon(kFullLock, now)) return kFullLock;
   if (mode) return kMode;
   return kCueCount;
 }
@@ -321,19 +356,30 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
 Cue Codriver::condition(const Reading* r, uint64_t now) {
   const bool low = low_fuel_.look(r[kFuel].known && r[kFuel].raw <= kLowFuelAt, now, 10000);
   if (r[kFuel].known && r[kFuel].raw >= kRefuelled) fuel_said_ = false;
+  if (r[kFuel].known && r[kSpeed].known && r[kSpeed].raw >= kRolling) {
+    if (fuel_before_ >= 0 && r[kFuel].raw >= fuel_before_ + kFilledUp) refuelled_ = true;
+    fuel_before_ = r[kFuel].raw;
+  }
+  if (!parked_ && hour_before_ == 23 && hour_ == 0) midnight_ = true;
+  if (hour_ != 0) midnight_ = false;
+  hour_before_ = hour_;
+  const bool creeps = crawl_.look(r[kSpeed].known && r[kSpeed].raw > kStill && r[kSpeed].raw <= kCrawlTo && !reversing_, now, 75000);
   const bool park = r[kGear].known && r[kGear].raw == 3;
   // Without a gear, or a Park, nobody can tell a red light from a parked car.
   const bool stands = r[kSpeed].known && !parked_ && stopped_ && r[kGear].known && has_park_ && !park;
   const bool waits = standing_.look(stands, now, 75000);
   if (!r[kSpeed].known || parked_ || park || driving_ms_ < kMinute) return kCueCount;
   if (low && !fuel_said_) return kLowFuel;
+  if (refuelled_) return kRefuel;
   if (r[kOutside].known && !weather_said_) {
     if (r[kOutside].raw <= kFreezingAt) return kFreezing;
     if (r[kOutside].raw >= kHotAt) return kHotDay;
   }
   if (driving_ms_ >= (hours_said_ + 1) * 60 * kMinute) return kLongDrive;
+  if (midnight_) return kMidnight;
   if (waits && !waited_) return kWaiting;
   if (stops_.within(5, now, 6 * kMinute)) return kTraffic;
+  if (creeps && !too_soon(kCrawl, now)) return kCrawl;
   if (cruise_ms_ >= 4 * kMinute) return kCruise;
   if (smooth_ms_ >= 5 * kMinute) return kSmooth;
   return kCueCount;

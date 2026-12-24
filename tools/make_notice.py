@@ -30,6 +30,18 @@ When redistributing binaries, include applicable notices and provide the source 
 """
 
 
+VOICE = """The co-driver's voice
+
+A computer voice, no real person's. Based in part on one speaker (p254) of this corpus, changed for the purpose. No
+recording of the corpus is included:
+
+Christophe Veaux, Junichi Yamagishi, Kirsten MacDonald, "CSTR VCTK Corpus: English Multi-speaker Corpus for CSTR Voice
+Cloning Toolkit (version 0.92)", The Centre for Speech Technology Research (CSTR), University of Edinburgh, 2019,
+https://doi.org/10.7488/ds/2645. Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+"""
+
+
 def toolchain() -> Path:
     if os.environ.get("NBT_TOOLCHAIN"):
         return Path(os.environ["NBT_TOOLCHAIN"])
@@ -48,6 +60,7 @@ def main():
         "Head-unit risk and disclaimer\n\n" + (ROOT / "DISCLAIMER.md").read_text().split("\n", 2)[2],
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
+        VOICE,
         sdk_notices,
         "picolibc, the C library of the NBT toolchain's runtime, linked statically "
         "(https://github.com/picolibc/picolibc)\n\n"

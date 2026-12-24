@@ -151,8 +151,9 @@ class Codriver {
   double turn_peak_;
   uint64_t turn_since_;
   bool pushing_, push_seen_;
+  Lasting lock_, crawl_, hop_;
   Lasting cold_revs_, high_revs_, engine_hot_, oil_hot_, low_fuel_, reverse_, standing_, resting_;
-  Recent corners_, stops_;
+  Recent corners_, stops_, hard_stops_, backs_;
   bool reversing_, stopped_, waited_;
   bool rested_;
   bool has_park_;  // Park was seen: not every gearbox has it
@@ -165,7 +166,11 @@ class Codriver {
   // This drive.
   uint64_t driving_ms_;  // out of Park, moving or not
   unsigned hours_said_;
-  bool fuel_said_, weather_said_;
+  bool fuel_said_, weather_said_, hop_said_;
+  double fuel_before_;  // on the move; -1: not known
+  bool refuelled_;
+  int hour_before_;
+  bool midnight_;  // passed on this drive, and not said yet
   Trip trip_, done_;  // under way, and the last one finished
   bool trip_over_;
 };
