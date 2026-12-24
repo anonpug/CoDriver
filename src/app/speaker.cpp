@@ -8,7 +8,7 @@ namespace crew {
 namespace {
 // A line goes to the mixer as a whole, so that a busy head unit or a paused
 // screen can't cut its end. The mixer queues 8 s; of a longer one the rest follows.
-const uint64_t kAheadMs = 7000;
+const uint64_t kAheadMs = 7500;
 // Silence after it: the car gives the sound back to the music soon after the
 // last sample, and what is still on its way to the loudspeakers would be lost.
 const size_t kTailSamples = kVoiceRate * 2 / 5;
