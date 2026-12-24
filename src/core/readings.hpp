@@ -27,8 +27,13 @@ struct Reading {
 bool json_number(const char* json, const char* key, double* out);
 /* `json`: the car's text, NULL for none. */
 Reading take_reading(ReadingId id, const char* json);
-/* "184 F", "3.1 gal"; "Waiting" or "Not usable" without a number. */
-void reading_text(ReadingId id, const Reading& reading, char* out, size_t size);
+/* The setting "units". */
+enum Units { kImperial, kMetric };
+Units units_from(const char* setting);
+
+/* "184 F", "3.1 gal", or "84 C", "12 L"; "Waiting" or "Not usable" without a
+ * number. */
+void reading_text(ReadingId id, const Reading& reading, Units units, char* out, size_t size);
 
 /* The oil was cold for a while in this run, and has now reached 82 C (180 F).
  * Said once, and again only after it was cold. Not after a time without

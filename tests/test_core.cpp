@@ -6,7 +6,9 @@
 
 #include "app/voice.hpp"
 #include "core/codriver.hpp"
+#include "core/journal.hpp"
 #include "core/link.hpp"
+#include "core/memory.hpp"
 #include "core/readings.hpp"
 
 #define CHECK(x) \
@@ -27,10 +29,21 @@ static void readings() {
   CHECK(take_reading(kOil, "").refused && take_reading(kOil, "{\"oil\":").refused);
   CHECK(take_reading(kOil, "{\"oil\":\"84\"}").refused && take_reading(kOil, "{\"oil\":84").refused);
   char text[32];
-  reading_text(kOil, take_reading(kOil, both), text, sizeof(text));
+  reading_text(kOil, take_reading(kOil, both), kImperial, text, sizeof(text));
   CHECK(!strcmp(text, "183 \xC2\xB0" "F"));
-  reading_text(kFuel, take_reading(kFuel, "{\"tanklevel\":12}"), text, sizeof(text));
+  reading_text(kFuel, take_reading(kFuel, "{\"tanklevel\":12}"), kImperial, text, sizeof(text));
   CHECK(!strcmp(text, "3.2 gal"));
+  const char* const metric[][2] = {
+      {"84 \xC2\xB0" "C", "{\"oil\":84}"}, {"12 L", "{\"tanklevel\":12}"},
+      {"50 km/h", "{\"speedActual\":50}"}, {"-4 \xC2\xB0" "C", "{\"temperatureExterior\":-4}"}};
+  const ReadingId ids[] = {kOil, kFuel, kSpeed, kOutside};
+  for (int i = 0; i < 4; ++i) {
+    char json[64];
+    snprintf(json, sizeof(json), "{\"%s\":%s", kReadings[ids[i]].key, strchr(metric[i][1], ':') + 1);
+    reading_text(ids[i], take_reading(ids[i], json), kMetric, text, sizeof(text));
+    CHECK(!strcmp(text, metric[i][0]));
+  }
+  CHECK(units_from("metric") == kMetric && units_from("imperial") == kImperial && units_from("") == kImperial);
 }
 
 static Reading oil(double c) {
@@ -87,6 +100,11 @@ struct Drive {
       set(kSpeed, static_cast<int>(from + (speed - from) * i / steps));
       run(0.2);
     }
+  }
+  int reports() const {
+    int n = 0;
+    for (int i = kReportTwo; i <= kReportTen; ++i) n += said[i];
+    return n;
   }
   int total() const {
     int n = 0;
@@ -196,7 +214,8 @@ static void driving() {
     CHECK(!d.codriver.take_trip(&trip));
     d.set(kGear, 3);
     d.run(20);
-    CHECK(d.said[kFinish] == 1 && d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    CHECK(d.said[kReportTen] == 1 && d.said[kFinish] == 1 && d.codriver.take_trip(&trip) && !d.codriver.take_trip(&trip));
+    CHECK(trip.score == 10);
     CHECK(trip.side_max == 3 && trip.side_min == 0 && trip.corners == 0 && trip.stops == 0);
     CHECK(trip.driving_ms > 330000 && trip.driving_ms < 345000);
     d.set(kGear, 5);
@@ -373,8 +392,8 @@ static void more_driving() {
     CHECK(d.said[kLongDrive] == 2);
     d.to(0, 8);
     d.set(kGear, 3);
-    d.run(5);
-    CHECK(d.said[kLongFinish] == 1 && d.said[kFinish] == 0);
+    d.run(12);
+    CHECK(d.reports() == 1 && d.said[kLongFinish] == 1 && d.said[kFinish] == 0);
   }
   {  // the first words go by the clock
     const int hours[] = {-1, 0, 4, 5, 8, 9, 20, 21};
@@ -382,7 +401,7 @@ static void more_driving() {
                         kMorningStart, kStart, kStart, kNightStart};
     for (int i = 0; i < 8; ++i) {
       Drive d;
-      d.codriver.set_hour(hours[i]);
+      d.codriver.set_start(hours[i], kCueCount);
       d.to(40, 10);
       CHECK(d.said[cues[i]] == 1 && d.total() == 1);
     }
@@ -390,6 +409,119 @@ static void more_driving() {
 }
 
 /* What went wrong once, or could. */
+/* What a drive does besides: parking, turning round, crawling, filling up. */
+static void little_things() {
+  {  // the third hard stop in five minutes, and again only after three more
+    Drive d;
+    d.rolling();
+    for (int i = 0; i < 4; ++i) {
+      d.to(60, 12);
+      d.run(30);
+      d.to(10, 3);
+      d.run(5);
+    }
+    CHECK(d.said[kBrake] == 3 && d.said[kManyStops] == 1);
+  }
+  {  // three times backwards in a row
+    Drive d;
+    d.rolling();
+    d.to(0, 9);
+    for (int i = 0; i < 3; ++i) {
+      d.set(kGear, 2);
+      d.run(12);
+      d.set(kGear, 5);
+      d.run(15);
+    }
+    CHECK(d.said[kReverse] == 1 && d.said[kShuffle] == 1);
+  }
+  {  // turning round, not parking
+    Drive d;
+    d.rolling();
+    d.set(kWheel, -480);
+    d.run(5);  // too fast for it to be true
+    d.set(kWheel, 0);
+    CHECK(!d.said[kFullLock]);
+    d.to(15, 8);
+    d.set(kWheel, -480);
+    d.run(1);
+    d.set(kWheel, 100);
+    d.run(10);
+    CHECK(!d.said[kFullLock]);
+    d.set(kWheel, 480);
+    d.run(4);
+    d.set(kWheel, 0);
+    d.run(30);
+    CHECK(d.said[kFullLock] == 1);
+  }
+  {  // crawling along, once in a while
+    Drive d;
+    d.rolling();
+    d.to(8, 9);
+    d.run(60);
+    CHECK(!d.said[kCrawl]);
+    d.run(200);
+    CHECK(d.said[kCrawl] == 1);
+  }
+  {  // filled up, also with the gauge at nothing while the car wakes up
+    Drive d;
+    d.set(kFuel, 20);
+    d.rolling();
+    d.run(60);
+    d.set(kFuel, 0);  // an odd value, and it sloshes
+    d.run(1);
+    d.set(kFuel, 25);
+    d.run(10);
+    d.set(kFuel, 20);
+    d.run(10);
+    d.to(0, 9);
+    d.set(kFuel, 0);
+    d.run(5);
+    d.set(kFuel, 20);
+    d.to(60, 12);
+    d.run(60);
+    CHECK(!d.said[kRefuel]);
+    d.to(0, 9);
+    d.set(kFuel, 50);
+    d.run(5);
+    d.to(60, 12);
+    d.run(120);
+    CHECK(d.said[kRefuel] == 1);
+  }
+  {  // midnight on the road
+    Drive d;
+    d.codriver.set_start(23, kCueCount);
+    d.run(2);
+    d.to(60, 12);
+    d.run(120);
+    d.codriver.set_start(0, kCueCount);
+    d.run(120);
+    CHECK(d.said[kMidnight] == 1);
+    Drive later;  // and not when setting off after it
+    later.codriver.set_start(0, kCueCount);
+    later.run(2);
+    later.to(60, 12);
+    later.run(200);
+    CHECK(!later.said[kMidnight]);
+  }
+  {  // a very short drive; only moving the car is none
+    Drive d;
+    d.rolling();
+    d.run(20);
+    d.to(0, 9);
+    d.set(kGear, 3);
+    d.run(120);
+    CHECK(d.said[kShortHop] == 1 && !d.reports() && !d.said[kFinish]);
+    Drive moved;
+    moved.run(2);
+    moved.to(25, 6);
+    moved.run(5);
+    moved.to(0, 6);
+    moved.set(kGear, 3);
+    moved.run(120);
+    CHECK(!moved.said[kShortHop]);
+  }
+}
+
 static void corner_cases() {
   {  // a warning, a start and a finish wait for the line being said
     Drive d;
@@ -410,7 +542,9 @@ static void corner_cases() {
     d.busy_until = d.now + 6000;
     d.set(kGear, 3);
     d.run(5);
-    CHECK(d.said[kFinish] == 0);
+    CHECK(d.reports() == 0);
+    d.run(5);
+    CHECK(d.reports() == 1);
     d.run(5);
     CHECK(d.said[kFinish] == 1);
   }
@@ -449,7 +583,7 @@ static void corner_cases() {
     d.to(0, 8);
     d.set(kGear, 3);
     d.run(3 * 3600);
-    CHECK(d.total() == 1);
+    CHECK(d.total() == 2 && d.said[kShortHop] == 1);
     d.set(kGear, 5);
     d.to(40, 10);
     d.run(100);
@@ -593,6 +727,17 @@ static void corner_cases() {
     d.run(90);
     CHECK(d.said[kLowFuel] == 2);
   }
+  {  // cut short: a warning is repeated soon
+    Drive d;
+    d.set(kEngine, 125);
+    d.run(6);
+    CHECK(d.said[kEngineHot] == 1);
+    d.codriver.failed(kEngineHot, d.now, true);
+    d.run(8);
+    CHECK(d.total() == 1);
+    d.run(4);
+    CHECK(d.said[kEngineHot] == 2);
+  }
 }
 
 /* The setting "warnings", and quiet until Park. */
@@ -677,6 +822,187 @@ static void restraint() {
   }
 }
 
+/* The stage report and what follows it. */
+static void reports() {
+  {  // each hard stop costs; a drive too short has none
+    int last = 11;
+    for (int stops = 0; stops < 7; stops += 2) {
+      Drive d;
+      d.rolling();
+      for (int i = 0; i < stops; ++i) {
+        d.run(8);
+        d.to(20, 2);
+        d.run(2);
+        d.to(60, 12);
+      }
+      d.run(200);
+      d.to(0, 8);
+      d.set(kGear, 3);
+      d.run(8);
+      Codriver::Trip trip;
+      CHECK(d.codriver.take_trip(&trip) && static_cast<int>(trip.stops) == stops);
+      CHECK(trip.score >= 2 && trip.score < last && d.said[kReportTwo + trip.score - 2] == 1);
+      last = trip.score;
+    }
+    CHECK(last <= 4);
+    Drive d;
+    d.rolling();
+    d.to(0, 8);
+    d.codriver.end_drive();
+    Codriver::Trip trip;
+    CHECK(d.codriver.take_trip(&trip) && trip.score == -1);
+  }
+  for (int late = 0; late < 2; ++late) {  // the memory's words instead of the usual ones, also when told a moment later
+    Drive d;
+    d.rolling();
+    d.run(200);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    if (late) d.run(0.4);
+    else d.busy_until = d.now + 200, d.run(0.2);
+    d.codriver.set_closing(kSmoother);
+    d.run(20);
+    CHECK(d.reports() == 1 && d.said[kSmoother] == 1 && d.said[kFinish] == 0);
+    d.run(60);
+    CHECK(d.total() == 3);
+  }
+  {  // off again: the last drive is no longer talked about
+    Drive d;
+    d.rolling();
+    d.run(200);
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(1);
+    CHECK(d.reports() == 1);
+    d.set(kGear, 5);
+    d.to(40, 3);
+    d.run(30);
+    CHECK(d.said[kFinish] == 0 && d.said[kStart] == 2);
+  }
+  {  // talking rarely: the report alone. Quiet, off or warnings: nothing
+    const char* const settings[] = {"rarely", "warnings", "off", "normal"};
+    for (int k = 0; k < 4; ++k) {
+      Drive d;
+      d.codriver.set_talk(talk_from(settings[k]));
+      d.to(60, 12);
+      if (k == 3) d.codriver.set_quiet(true);
+      d.run(260);
+      d.to(0, 8);
+      d.set(kGear, 3);
+      d.run(40);
+      CHECK(d.reports() == (k == 0) && d.said[kFinish] == 0);
+    }
+  }
+  {  // the greeting takes the place of the hour's words
+    Drive d;
+    d.codriver.set_start(22, kChristmas);
+    d.to(40, 10);
+    CHECK(d.said[kChristmas] == 1 && d.total() == 1);
+  }
+}
+
+static CarTime at(int year, int month, int day, int hour, int minute) {
+  const CarTime t = {true, year, month, day, hour, minute};
+  return t;
+}
+
+static void memories() {
+  CarTime t = take_time("{\"time\":{\"hour\":22,\"minute\":5,\"second\":0,\"date\":23,\"month\":12,\"weekday\":3,\"year\":2026}}");
+  CHECK(t.known && t.year == 2026 && t.month == 12 && t.day == 23 && t.hour == 22 && t.minute == 5);
+  CHECK(minutes_of(t) == 29967725);  // date -u -d "2026-12-23 22:05" +%s, by 60
+  CHECK(!take_time(NULL).known && !take_time("{\"hour\":5}").known && !take_time("{\"hour\":5,\"minute\":1,\"date\":0,\"month\":1,\"year\":2026}").known);
+  Memory m;
+  memset(&m, 0, sizeof(m));
+  CHECK(greeting(m, at(2026, 12, 23, 9, 0)) == kCueCount && greeting(m, take_time(NULL)) == kCueCount);
+  CHECK(greeting(m, at(2026, 12, 25, 9, 0)) == kChristmas && greeting(m, at(2027, 1, 1, 0, 10)) == kNewYear);
+  CHECK(greeting(m, at(2027, 7, 4, 9, 0)) == kIndependence && greeting(m, at(2026, 10, 31, 9, 0)) == kHalloween);
+  CHECK(greeting(m, at(2026, 11, 26, 9, 0)) == kThanksgiving && greeting(m, at(2027, 11, 25, 9, 0)) == kThanksgiving);
+  CHECK(greeting(m, at(2027, 2, 14, 9, 0)) == kValentines && greeting(m, at(2027, 4, 1, 9, 0)) == kAprilFools);
+  CHECK(greeting(m, at(2026, 12, 21, 8, 0)) == kMonday && greeting(m, at(2026, 12, 21, 13, 0)) == kCueCount);
+  CHECK(greeting(m, at(2026, 12, 18, 17, 0)) == kFriday && greeting(m, at(2026, 12, 18, 9, 0)) == kCueCount);
+  CHECK(greeting(m, at(2026, 11, 19, 9, 0)) == kCueCount && greeting(m, at(2026, 11, 27, 9, 0)) == kCueCount);
+  DriveRecord d = {20, 5, 2, 400, 4000, 7, minutes_of(at(2026, 12, 25, 10, 0))};
+  remember(d, &m);
+  CHECK(greeting(m, at(2026, 12, 25, 10, 15)) == kBackSoon);  // the day's wish only once
+  CHECK(greeting(m, at(2026, 12, 25, 12, 0)) == kCueCount);
+  CHECK(greeting(m, at(2026, 12, 31, 12, 0)) == kLongTime && greeting(m, at(2026, 12, 24, 12, 0)) == kChristmas);
+  CHECK(greeting(m, at(2026, 12, 20, 12, 0)) == kCueCount);  // the clock was set back
+  remember(d, &m);
+  CHECK(greeting(m, at(2026, 12, 25, 18, 0)) == kBusyDay);
+  // Against the drives before: too few of them say nothing.
+  d.score = 10;
+  CHECK(look_back(m, d) == kCueCount);
+  d.score = 7;
+  remember(d, &m);
+  CHECK(look_back(m, d) == kCueCount);
+  d.score = 9;
+  CHECK(look_back(m, d) == kSmoother);
+  d.score = 5;
+  CHECK(look_back(m, d) == kRougher);
+  d.score = -1;
+  CHECK(look_back(m, d) == kCueCount);
+  d.score = 7, d.stops = 0;
+  CHECK(look_back(m, d) == kSofterBrakes);
+  d.stops = 4;
+  CHECK(look_back(m, d) == kHarderBrakes);
+  d.stops = 2, d.minutes = 45;
+  CHECK(look_back(m, d) != kLongestYet);  // of three
+  d.minutes = 20;
+  remember(d, &m), remember(d, &m);
+  d.minutes = 45;
+  CHECK(look_back(m, d) == kLongestYet);
+  d.minutes = 20;
+  for (unsigned total = m.total; total < 120; ++total) {
+    const Cue cue = look_back(m, d);
+    CHECK((cue == kTenthDrive) == (total == 9) && (cue == kFiftiethDrive) == (total == 49) && (cue == kHundredthDrive) == (total == 99));
+    remember(d, &m);
+  }
+  CHECK(m.count == 30);
+  const char* const bad[] = {"", "drives1", "drives1 5 31\n", "drives1 1 1\n", "drives1 0 1\n1 2 3 4 5 6 7 end\n", "drives1 1 1\n1 2 3 4 5 6 7 en\n",
+                             "drives1 1 1\n-1 2 3 4 5 6 7 end\n"};
+  for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) CHECK(!read_memory(bad[i], &m));
+}
+
+/* Each mood has its own lines in turn, none in the other units, and a rare one
+ * now and then. What is said with a number is said in both units. */
+static void moods() {
+  CHECK(mood_from("hyped") == kHyped && mood_from("calm") == kCalm && mood_from("cheeky") == kCheeky && mood_from("?") == kCheeky);
+  const Mood all[] = {kCheeky, kHyped, kCalm};
+  for (int c = 0; c < kCueCount; ++c) {
+    const VoiceCue cue = voice(static_cast<Cue>(c));
+    int in_units[2] = {0, 0};
+    for (size_t i = 0; i < cue.count; ++i) {
+      if (cue.lines[i].moods & kImperialOnly) ++in_units[0];
+      if (cue.lines[i].moods & kMetricOnly) ++in_units[1];
+      const char* const names[] = {"gallon", " mile", "liter", "kilometer", "degree"};
+      for (int u = 0; u < 5; ++u)
+        if (strstr(cue.lines[i].words, names[u])) CHECK(cue.lines[i].moods & (kImperialOnly | kMetricOnly));
+    }
+    CHECK(in_units[0] == in_units[1]);
+    for (int k = 0; k < 6; ++k) {
+      const Mood mood = all[k / 2];
+      const Units units = k % 2 ? kMetric : kImperial;
+      const unsigned other = k % 2 ? kImperialOnly : kMetricOnly;
+      size_t usual = 0, rare = 0, last = 0;
+      for (size_t i = 0; i < cue.count; ++i)
+        if ((cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
+      if (c != kRadioCheck && c != kBackground) CHECK(usual);
+      std::string heard(cue.count, '.');
+      for (size_t turn = 0; turn < usual; ++turn) {
+        last = pick_line(cue, mood, units, last, 1) + 1;
+        CHECK(last <= cue.count && heard[last - 1] == '.' && (cue.lines[last - 1].moods & mood) &&
+              !(cue.lines[last - 1].moods & (kRare | other)));
+        heard[last - 1] = 'x';
+      }
+      if (rare) CHECK(cue.lines[pick_line(cue, mood, units, last, 10)].moods & kRare);
+      for (uint32_t chance = 0; chance < 500; ++chance) {
+        const size_t pick = pick_line(cue, mood, units, 0, chance);
+        CHECK(pick < cue.count && !(cue.lines[pick].moods & other));
+      }
+    }
+  }
+}
+
 /* Hours of values that make no sense: no crash, and never two remarks at once. */
 static void nonsense() {
   unsigned seed = 1;
@@ -740,13 +1066,26 @@ static void voices() {
         all += n;
       }
       CHECK(all == cue.lines[i].count && all > 16000 && all < 16000 * 12);
+      size_t last = 0;
+      for (size_t before = 0; before <= all; before += 4000) {
+        const size_t pause = voice_pause(cue.lines[i], before);
+        CHECK(pause <= before && pause >= last);
+        last = pause;
+      }
+      VoiceReader whole, rest;  // the same from there on
+      whole.start(cue.lines[i]);
+      for (size_t at = 0; at < last; ++at) whole.read(pcm, 1);
+      rest.start(cue.lines[i]);
+      rest.skip(last);
+      int16_t a[333], b[333];
+      CHECK(whole.read(a, 333) == rest.read(b, 333) && !memcmp(a, b, sizeof(a)));
       CHECK(power / all > 500.0 * 500 && power / all < 12000.0 * 12000);
     }
   }
 }
 
 static void link_files() {
-  char dir[] = "/tmp/crewchief-XXXXXX";
+  char dir[] = "/tmp/codriver-XXXXXX";
   CHECK(mkdtemp(dir));
   Link link;
   Pair p = {0, 0, 0};
@@ -755,10 +1094,22 @@ static void link_files() {
   CHECK(!link.get("request", &p));
   const Pair wish = {123456789012ull, 5, 2};
   CHECK(link.put("request", wish) && link.get("request", &p) && p.id == wish.id && p.value == 5 && p.extra == 2);
-  DriveRecord drive = {23, 6, 2, 451, 5200}, back;
-  CHECK(!link.get_drive(&back) && link.put_drive(drive) && link.get_drive(&back));
-  CHECK(back.minutes == 23 && back.corners == 6 && back.stops == 2 && back.side == 451 && back.revs == 5200);
-  CHECK(system((std::string("printf 'drive1 23 6 2 45' >") + dir + "/drive").c_str()) == 0 && !link.get_drive(&back));
+  Memory memory, back;
+  memset(&memory, 0, sizeof(memory));
+  CHECK(!link.get_memory(&back) && link.put_memory(memory) && link.get_memory(&back) && !back.count);
+  for (int i = 0; i < 40; ++i) {
+    const DriveRecord drive = {i, 6, 2, 451, 5200, 8, 29967000ll + i};
+    remember(drive, &memory);
+  }
+  CHECK(link.put_memory(memory) && link.get_memory(&back) && back.count == 30 && back.total == 40);
+  CHECK(!memcmp(&back.drives[29], &memory.drives[29], sizeof(DriveRecord)) && back.drives[0].minutes == 10);
+  CHECK(system((std::string("cd ") + dir + " && head -c 700 drives >cut && mv cut drives").c_str()) == 0 && !link.get_memory(&back));
+  CHECK(back.count == 30);  // left alone
+  size_t turns[3] = {4, 0, 12}, kept[3] = {9, 9, 9};
+  CHECK(!link.get_turns(kept, 3) && !kept[0] && link.put_turns(turns, 3) && link.get_turns(kept, 3));
+  CHECK(kept[0] == 4 && kept[1] == 0 && kept[2] == 12);
+  CHECK(!link.get_turns(kept, 2) && !kept[0]);  // another version's cues
+  CHECK(system((std::string("printf 'turns1 3 4 0' >") + dir + "/turns").c_str()) == 0 && !link.get_turns(kept, 3) && !kept[0]);
   char tail[64];
   CHECK(link.tail(tail, sizeof(tail)) == 0);
   link.note("first");
@@ -800,7 +1151,11 @@ int main() {
   driving();
   more_driving();
   corner_cases();
+  little_things();
   restraint();
+  reports();
+  memories();
+  moods();
   nonsense();
   garbage();
   voices();

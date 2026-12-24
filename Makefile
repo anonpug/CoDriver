@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MPL-2.0
-# Crew Chief for NBT Manager. Targets:
+# CoDriver for NBT Manager. Targets:
 #   test              everything that runs on a desktop
 #   test-asan         the same (not the package) under AddressSanitizer and UBSan
-#   host              build/nbt-crewchief-host (Linux, X11)
+#   host              build/nbt-codriver-host (Linux, X11)
 #   gallery           the screens as pictures in build/gallery
-#   native            build/nbt-crewchief-native, the head unit's payload (NBT Evo)
+#   native            build/nbt-codriver-native, the head unit's payload (NBT Evo)
 #   package           the signed package (APP_KEY; APP_VERSION, APP_SEQ)
 #   check-static-init nothing of ours runs before main
 #   notice            legal/NOTICE.txt (notice-check: it is current)
@@ -12,7 +12,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := all
 
-APP := crewchief
+APP := codriver
 BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
 
@@ -30,10 +30,10 @@ NBT_SDK_BUILD_DIR := $(abspath $(BUILD_DIR))/sdk
 include $(NBT_SDK_DIR)/nbt-sdk.mk
 stamp = $(OBJ_DIR)/$(1).stamp
 
-CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp
+CORE_SRC := src/core/readings.cpp src/core/codriver.cpp src/core/link.cpp src/core/memory.cpp src/core/journal.cpp
 VOICE_SRC := $(BUILD_DIR)/gen/voice.cpp
 VOICE := assets/voice/lines.txt $(wildcard assets/voice/*.wav)
-APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/screen.cpp src/main.cpp $(VOICE_SRC)
+APP_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/service.cpp src/app/phone.cpp src/app/screen.cpp src/app/paint.cpp src/main.cpp $(VOICE_SRC)
 
 APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
 WARN := -std=c++11 -O2 -Wall -Wextra -Werror -Wno-format-truncation -fno-exceptions -fno-rtti
@@ -83,7 +83,7 @@ $(call objs,host,$(MIXER_FIX)) $(call objs,asan,$(MIXER_FIX)): APP_INC += -I$(NB
 $(BUILD_DIR)/tests/host/mixer: $(call objs,host,$(MIXER_FIX))
 $(BUILD_DIR)/tests/asan/mixer: $(call objs,asan,$(MIXER_FIX))
 
-TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/screen.cpp $(VOICE_SRC)
+TOOL_SRC := $(CORE_SRC) src/app/speaker.cpp src/app/voice_reader.cpp src/app/screen.cpp src/app/paint.cpp $(VOICE_SRC)
 $(addprefix $(BUILD_DIR)/tests/host/,$(TOOLS)): $(BUILD_DIR)/tests/host/%: $(OBJ_DIR)/host/tests/%.o $(call objs,host,$(TOOL_SRC)) $(NBT_SDK_UI_HOST_LIBS)
 	@mkdir -p $(dir $@)
 	$(CXX) $(filter %.o,$^) $(filter %.a,$^) $(NBT_SDK_HOST_LDLIBS) -o $@
@@ -91,8 +91,8 @@ $(addprefix $(BUILD_DIR)/tests/asan/,$(TOOLS)): $(BUILD_DIR)/tests/asan/%: $(OBJ
 	@mkdir -p $(dir $@)
 	$(CXX) $(ASAN_FLAGS) $(filter %.o,$^) $(filter %.a,$^) $(NBT_SDK_HOST_LDLIBS) -o $@
 
-run_tests = $(BUILD_DIR)/tests/$(1)/test_core && NBT_CREWCHIEF_APP=$(abspath $(2)) \
-	NBT_CREWCHIEF_MIXER=$(abspath $(BUILD_DIR)/tests/$(1)/mixer) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) \
+run_tests = $(BUILD_DIR)/tests/$(1)/test_core && NBT_CODRIVER_APP=$(abspath $(2)) \
+	NBT_CODRIVER_MIXER=$(abspath $(BUILD_DIR)/tests/$(1)/mixer) NBT_MGR_DIR=$(abspath $(NBT_MGR_DIR)) \
 	NBT_SDK_DIR=$(NBT_SDK_ROOT) $(PYTHON) -m unittest discover -s tests -v
 test: $(HOST_APP) $(addprefix $(BUILD_DIR)/tests/host/,$(TOOLS))
 	$(call run_tests,host,$(HOST_APP))
@@ -103,8 +103,12 @@ test-asan: $(ASAN_APP) $(addprefix $(BUILD_DIR)/tests/asan/,$(TOOLS))
 gallery: $(BUILD_DIR)/tests/host/render_gallery
 	@mkdir -p $(BUILD_DIR)/gallery/car
 	@echo '1 {"temperature":{"engine":93,"oil":84}}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-engine.temperature
+	@echo '1 {"temperatureExterior":4}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-sensors.temperatureExterior
 	@echo '1 {"fuel":{"range":120,"reserve":0,"tanklevel":12}}' >$(BUILD_DIR)/gallery/car/nbt-bridge1-cds-sensors.fuel
 	NBT_CDS_DIR=$(abspath $(BUILD_DIR))/gallery/car $< $(BUILD_DIR)/gallery
+	@set -e; for size in 1440x540 800x480; do mkdir -p $(BUILD_DIR)/gallery/$$size; \
+		NBT_CDS_DIR=$(abspath $(BUILD_DIR))/gallery/car $< $(BUILD_DIR)/gallery/$$size $${size%x*} $${size#*x}; \
+		$(PYTHON) tools/ppm_to_png.py $(BUILD_DIR)/gallery/$$size; done
 	$(PYTHON) tools/ppm_to_png.py $(BUILD_DIR)/gallery
 
 check-static-init: $(call objs,host,$(APP_SRC))

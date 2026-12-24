@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-/* The test's pages as pictures: render_gallery <folder>. */
+/* The pages as pictures: render_gallery <folder> [<width> <height>]. Fails when
+ * a text does not fit, or a finger on a button does not find it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "app/paint.hpp"
 #include "app/screen.hpp"
 #include "nbt/ui/motion.hpp"
 #include "nbt/ui/renderer.hpp"
@@ -24,49 +26,127 @@ static bool save(const char* dir, const char* name, const nbt::ui::Frame& f) {
   return !fclose(out);
 }
 
+static int cuts = 0;
+static void report_cut(const char* text) {
+  ++cuts;
+  fprintf(stderr, "too long: %s\n", text);
+}
+
+/* Every slot of the page is found somewhere, in one piece as large as a finger. */
+static bool touch(const nbt::ui::PageRenderer& renderer, const crew::View& view, int width, int height) {
+  const size_t slots = view.layout == crew::kJournalLayout ? view.journal.count : view.button_count;
+  for (size_t i = 0; i < slots; ++i) {
+    int x1 = width, x2 = -1, y1 = height, y2 = -1, found = 0;
+    for (int y = 0; y < height; y += 4)
+      for (int x = 0; x < width; x += 4) {
+        const nbt::ui::Hit hit = renderer.hit(x, y);
+        if (hit.kind != nbt::ui::Hit::kSlot || hit.index != view.journal.first + i) continue;
+        ++found;
+        if (x < x1) x1 = x;
+        if (x > x2) x2 = x;
+        if (y < y1) y1 = y;
+        if (y > y2) y2 = y;
+      }
+    const int across = (x2 - x1) / 4 + 1, down = (y2 - y1) / 4 + 1;
+    if (found && found == across * down && across * 4 >= width / 6 && down * 4 >= height / 14) continue;
+    fprintf(stderr, "slot %u: %d places, %d x %d\n", static_cast<unsigned>(i), found, across, down);
+    return false;
+  }
+  return true;
+}
+
 int main(int argc, char** argv) {
-  if (argc != 2) return 2;
+  if (argc != 2 && argc != 4) return 2;
+  const int width = argc == 4 ? atoi(argv[2]) : 1280, height = argc == 4 ? atoi(argv[3]) : 480;
+  if (width < 320 || width > 1920 || height < 240 || height > 1080) return 2;
   nbt::ui::set_motion(false);
   // The car's values, as NBT Manager writes them.
   crew::Car car;
   if (!car.start()) return 1;
   car.look(1);
-  static unsigned char pixels[1280 * 480 * 4];
+  static unsigned char pixels[1920 * 1080 * 4];
   nbt::ui::Frame frame;
   frame.pixels = reinterpret_cast<decltype(frame.pixels)>(pixels);
-  frame.width = 1280;
-  frame.height = 480;
-  frame.stride = 1280 * 4;
+  frame.width = static_cast<size_t>(width);
+  frame.height = static_cast<size_t>(height);
+  frame.stride = frame.width * 4;
+  static crew::View view;
+  crew::Painter painter;
+  painter.cut = &report_cut;
   nbt::ui::PageRenderer renderer;
-  nbt::ui::Area changed;
-  nbt::ui::ItemList<crew::kRowCount> rows;
   nbt::ui::Page page;
-  const crew::DriveRecord drive = {23, 6, 2, 451, 5240};
-  crew::Shown s = {&car, false, crew::kRadioCheck, crew::kAsNavigation, 24, false, true, 3, false, crew::kCueCount, true, "", &drive};
-  crew::fill_main(s, rows, page);
-  if (!renderer.render(page, frame, &changed) || !save(argv[1], "main", frame)) return 1;
-  page.focus = crew::kRowJournal;
-  if (!renderer.render(page, frame, &changed) || !save(argv[1], "readings", frame)) return 1;
-  // The longest line he has, while driving with quiet on.
+  nbt::ui::Area changed;
+#define PICTURE(name)                                                                        \
+  do {                                                                                       \
+    painter.show(view, page);                                                                \
+    if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1;    \
+    if (!touch(renderer, view, width, height)) return 1;                                     \
+  } while (0)
+
+  static crew::Memory memory;
+  const int scores[] = {6, 7, 5, 7, 8, 6, 9, 7, 8};
+  for (int i = 0; i < 9; ++i) {
+    const crew::DriveRecord d = {23, 6, 2, 451, 5240, scores[i], 0};
+    crew::remember(d, &memory);
+  }
+  const crew::DriveRecord& drive = memory.drives[memory.count - 1];
+  crew::Shown s;
+  memset(&s, 0, sizeof(s));
+  s.car = &car;
+  s.now = 1000000;
+  s.talk = crew::kTalkNormal;
+  s.seconds_left = -1;
+  s.service = s.awake = true;
+  s.service_minutes = 23;
+  s.waiting = crew::kCueCount;
+  crew::view_home(s, crew::kHomeHear, &view);  // no drive, and nothing said
+  PICTURE("ready");
+  s.service = false, s.asked_service = true;
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("off");
+  s.service = true;
+  s.drive = &drive;
+  // In the middle of a sentence.
+  s.said.line = crew::voice(crew::kCorner).lines[0];
+  s.said.at = s.now - 300 - s.said.line.count * 600ull / crew::kVoiceRate;
+  s.said.now = true;
+  crew::voice_wave(s.said.line, s.said.wave, crew::kWaveBars);
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("main");
+  // Every line fits, and the longest has its picture.
+  s.said.now = false;
   s.quiet = true;
+  s.said.at = s.now - 125000;
   for (int c = 0; c < crew::kCueCount; ++c)
     for (size_t i = 0; i < crew::voice(static_cast<crew::Cue>(c)).count; ++i) {
-      const char* words = crew::voice(static_cast<crew::Cue>(c)).lines[i].words;
-      if (strlen(words) > strlen(s.words)) s.words = words;
+      const crew::VoiceLine& line = crew::voice(static_cast<crew::Cue>(c)).lines[i];
+      if (strlen(line.words) <= strlen(s.said.line.words)) continue;
+      s.said.line = line;
+      crew::voice_wave(line, s.said.wave, crew::kWaveBars);
     }
-  page.focus = 0;
-  crew::fill_main(s, rows, page);
-  if (!renderer.render(page, frame, &changed) || !save(argv[1], "words", frame)) return 1;
-  nbt::ui::ItemList<crew::kDriveRows> numbers;
-  nbt::ui::Page last;
-  crew::fill_drive(drive, numbers, last);
-  if (!renderer.render(last, frame, &changed) || !save(argv[1], "drive", frame)) return 1;
-  static nbt::ui::ItemList<crew::kJournalRows> lines;
-  nbt::ui::Page journal;
-  crew::fill_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("words");
+  s.spoken = crew::kAsNavigation;
+  s.seconds_left = 24;
+  crew::view_test(s, crew::kTestLater, &view);
+  PICTURE("test");
+  s.units = crew::kMetric;
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("metric");
+  crew::view_drive(memory, &view);
+  PICTURE("drive");
+  static crew::Memory first;
+  const crew::DriveRecord silent = {3, -1, 0, -1, -1, -1, 0};
+  crew::remember(silent, &first);
+  crew::view_drive(first, &view);
+  PICTURE("drive-silent");
+  static crew::Journal journal;
+  crew::read_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"
                      "1798000610 Oil 183 \xC2\xB0" "F (car says 84.0)\n"
-                     "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", lines, journal);
-  if (lines.count() != 4) return 1;
-  if (!renderer.render(journal, frame, &changed) || !save(argv[1], "journal", frame)) return 1;
-  return 0;
+                     "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", &journal);
+  if (journal.count != 4) return 1;
+  crew::view_journal(journal, 1, &view);
+  PICTURE("journal");
+  if (cuts) fprintf(stderr, "%d texts are too long for their place\n", cuts);
+  return cuts != 0;
 }

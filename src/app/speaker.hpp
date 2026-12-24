@@ -10,32 +10,33 @@
 #include <stdint.h>
 
 #include "app/voice.hpp"
+#include "core/journal.hpp"
 #include "core/link.hpp"
 #include "nbt/app/audio_mix.hpp"
 
 namespace crew {
 
-/* How the last line went, as far as the program can tell. */
-enum Spoken {
-  kNotYet,
-  kAsNavigation,  // on the car's navigation voice
-  kInTheMix,      // with the other apps' sound: the navigation voice was refused
-  kDropped,       // the mixer let it go
-  kNoMixer,       // no way to the speakers
-  kNoAnswer,      // sent, and nothing came back
-};
-const char* spoken_text(Spoken how);
-
 class Speaker {
  public:
   /* `mine`: the file this process tells its lines in; `other`: the other's. */
   Speaker(const Link& link, const char* mine, const char* other)
-      : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), index_(0), sent_(0), started_(0), pumped_(0), waiting_since_(0), state_(kIdle),
-        last_(kNotYet) {
+      : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), mood_(kCheeky),
+        units_(kImperial), keep_(false), sent_(0), from_(0), held_(false),
+        drops_(0), started_(0), pumped_(0), waiting_since_(0), sending_since_(0), playing_since_(0), state_(kIdle), last_(kNotYet) {
     for (int i = 0; i < kCueCount; ++i) turn_[i] = 0;
   }
-  /* The next of the cue's lines. False while another is being said, here or
-   * by the other process. */
+  /* Goes on with the lines where the last run stopped, and keeps the place:
+   * the head unit starts anew with every drive. */
+  void keep_turns() {
+    keep_ = true;
+    (void)link_.get_turns(turn_, kCueCount);
+  }
+  void set_manner(Mood mood, Units units) {
+    mood_ = mood;
+    units_ = units;
+  }
+  /* The next of the cue's lines for the mood and the units. False while another
+   * is being said, here or by the other process. */
   bool say(Cue cue, uint64_t now);
   /* True when a line has just ended: last() says how. */
   bool pump(uint64_t now);
@@ -44,11 +45,14 @@ class Speaker {
   bool other_busy(uint64_t now) const;
   Cue cue() const { return cue_; }
   const char* words() const { return line_.words; }
+  const VoiceLine& line() const { return line_; }
+  uint64_t started() const { return started_; }
   Spoken last() const { return last_; }
 
  private:
   enum State { kIdle, kSending, kWaiting };
   bool finish(Spoken how);
+  bool go_on(uint64_t now);
 
   const Link& link_;
   const char* const mine_;
@@ -57,10 +61,15 @@ class Speaker {
   Cue cue_;
   VoiceLine line_;
   VoiceReader reader_;
-  size_t turn_[kCueCount];
-  size_t index_;
+  size_t turn_[kCueCount];  // the last line said, from 1; 0: none
+  Mood mood_;
+  Units units_;
+  bool keep_;
   size_t sent_;
-  uint64_t started_, pumped_, waiting_since_;
+  size_t from_;     // where this sending began: 0, or the place of a drop
+  bool held_;       // the car gave the navigation voice
+  unsigned drops_;  // the mixer's, for this line
+  uint64_t started_, pumped_, waiting_since_, sending_since_, playing_since_;
   State state_;
   Spoken last_;
 };

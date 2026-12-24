@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Crew Chief. NBT Manager starts this program twice: once with the
+/* CoDriver. NBT Manager starts this program twice: once with the
  * screen (here) and once as the background service (app/service.cpp). */
 #include <stdio.h>
 #include <string.h>
 
 #include "app/car.hpp"
+#include "app/paint.hpp"
 #include "app/screen.hpp"
 #include "app/service.hpp"
 #include "app/speaker.hpp"
@@ -34,7 +35,7 @@ const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 class Background {
  public:
   explicit Background(const Link& link)
-      : link_(link), asked_(0), started_(0), silent_(false), there_(false), quiet_(false), speak_at_(0), words_("") {}
+      : link_(link), asked_(0), started_(0), silent_(false), there_(false), quiet_(false), speak_at_(0), line_(), said_at_(0) {}
   void ask(uint64_t now, Wish wish, uint64_t when) {
     const Pair request = {now, when, static_cast<unsigned>(wish)};
     if (!link_.put("request", request)) log_info("the request could not be written");
@@ -55,17 +56,22 @@ class Background {
       silent_ = true;
     }
     // What it says, for as long as that takes.
-    words_ = "";
+    line_ = VoiceLine();
     Pair said;
     if (!link_.get("words", &said) || said.id > now || said.value >= kCueCount) return;
     const VoiceCue lines = voice(static_cast<Cue>(said.value));
     if (said.extra >= lines.count) return;
     const VoiceLine& line = lines.lines[said.extra];
-    if (now - said.id < line.count * 1000ull / kVoiceRate + kLateMs) words_ = line.words;
+    if (now - said.id < line.count * 1000ull / kVoiceRate + kLateMs) {
+      line_ = line;
+      said_at_ = said.id;
+    }
   }
   bool there() const { return there_; }
   bool quiet() const { return quiet_; }
-  const char* words() const { return words_; }
+  /* What it is saying, without words for nothing, and since when. */
+  const VoiceLine& line() const { return line_; }
+  uint64_t said_at() const { return said_at_; }
   void show(uint64_t now, Shown* s) const {
     s->service = there_;
     s->asked_service = silent_;
@@ -79,50 +85,39 @@ class Background {
   uint64_t asked_, started_;
   bool silent_, there_, quiet_;
   uint64_t speak_at_;
-  const char* words_;
+  VoiceLine line_;
+  uint64_t said_at_;
 };
 
 class Screen {
  public:
   Screen(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, Car& car, const Link& link)
       : lifecycle_(lifecycle), window_(window), car_(car), link_(link), background_(link),
-        speaker_(link, "words-screen", "words"), waiting_(kCueCount), waiting_since_(0),
-        view_(kMain), next_cue_(kStart), journal_at_(0), drive_at_(0), has_drive_(false) {}
-  void fill(uint64_t now) {
-    if (view_ == kDrive) return fill_drive(drive_, drive_rows_, drive_page_);
-    if (view_ == kJournal) {
-      if (!journal_at_ || now - journal_at_ >= 1000) {
-        journal_at_ = now;
-        (void)link_.tail(journal_, sizeof(journal_));
-        fill_journal(journal_, lines_, journal_page_);
-      }
-      if (journal_page_.focus >= journal_page_.slots()) journal_page_.focus = 0;
-      return;
-    }
-    if (!drive_at_ || now - drive_at_ >= 2000) {
-      drive_at_ = now;
-      has_drive_ = link_.get_drive(&drive_);
-    }
-    Shown s;
-    memset(&s, 0, sizeof(s));
-    s.car = &car_;
-    s.talking = speaker_.busy();
-    s.cue = speaker_.cue();
-    s.spoken = speaker_.last();
-    s.waiting = waiting_;
-    s.awake = car_.awake(now);
-    s.words = speaker_.busy() ? speaker_.words() : background_.words();
-    s.drive = has_drive_ ? &drive_ : NULL;
-    background_.show(now, &s);
-    fill_main(s, rows_, main_page_);
+        speaker_(link, "words-screen", "words"), waiting_(kCueCount), waiting_since_(0), place_(kHomeLayout),
+        next_cue_(kStart), journal_at_(0), drive_at_(0), has_drive_(false), said_(), slots_(0) {
+    journal_.count = 0;
+    for (int i = 0; i < kLayouts; ++i) focus_[i] = 0;
   }
-  void draw(uint64_t now) { window_.show(page(), now); }
+  void fill(uint64_t now);
+  void draw(uint64_t now) { window_.show(page_, now); }
   void run();
 
  private:
-  enum View { kMain, kDrive, kJournal };
-  nbt::ui::Page& page() { return view_ == kJournal ? journal_page_ : view_ == kDrive ? drive_page_ : main_page_; }
-  void choose(size_t row, uint64_t now);
+  enum { kLayouts = kJournalLayout + 1 };
+  void go(Layout place) {
+    place_ = place;
+    if (place != kHomeLayout) focus_[place] = 0;
+    page_.focus = focus_[place];
+  }
+  void back() {
+    if (place_ == kHomeLayout) return;
+    const Layout from = place_;
+    place_ = from == kJournalLayout ? kTestLayout : kHomeLayout;
+    page_.focus = focus_[place_];
+  }
+  Units units() const { return units_from(lifecycle_.settings().get("units", "imperial")); }
+  void choose(size_t slot, uint64_t now);
+  void listen(uint64_t now);
   void ask(Cue cue, uint64_t now) {
     if (speaker_.busy()) return;
     waiting_ = cue;
@@ -138,41 +133,121 @@ class Screen {
   Speaker speaker_;
   Cue waiting_;  // to be said as soon as the background is done; kCueCount: none
   uint64_t waiting_since_;
-  View view_;
+  Layout place_;
   int next_cue_;
   uint64_t journal_at_, drive_at_;
   bool has_drive_;
-  DriveRecord drive_;
-  char journal_[4096];
-  nbt::ui::ItemList<kRowCount> rows_;
-  nbt::ui::ItemList<kJournalRows> lines_;
-  nbt::ui::ItemList<kDriveRows> drive_rows_;
-  nbt::ui::Page main_page_, journal_page_, drive_page_;
+  Memory memory_;
+  Said said_;
+  Journal journal_;
+  View view_;
+  Painter painter_;
+  size_t focus_[kLayouts];  // where the cursor was on each page
+  size_t slots_;
+  // The page's items only count the focus's slots: the painter draws.
+  nbt::ui::ItemList<kJournalRows> items_;
+  nbt::ui::Page page_;
 };
 
-void Screen::choose(size_t row, uint64_t now) {
-  if (row == kRowQuiet) {
-    if (background_.there()) background_.ask(now, background_.quiet() ? kWishNoQuiet : kWishQuiet, 0);
-  } else if (row == kRowDrive) {
-    if (!has_drive_) return;
-    view_ = kDrive;
-    drive_page_.focus = 0;
-  } else if (row == kRowTalk) {
-    ask(kRadioCheck, now);
-  } else if (row == kRowChat) {
-    ask(static_cast<Cue>(next_cue_), now);
-  } else if (row == kRowLater) {
-    link_.note("Asked the background to talk in 30 s");
-    background_.ask(now, kWishTalk, now + kLaterMs);
-  } else if (row == kRowJournal) {
-    view_ = kJournal;
-    journal_at_ = 0;
-    journal_page_.focus = 0;
+/* What is being said, here or in the background, and what was said last. */
+void Screen::listen(uint64_t now) {
+  const bool mine = speaker_.busy();
+  const VoiceLine& line = mine ? speaker_.line() : background_.line();
+  const uint64_t at = mine ? speaker_.started() : background_.said_at();
+  if (line.words && (at != said_.at || line.words != said_.line.words)) {
+    said_.line = line;
+    said_.at = at;
+    voice_wave(line, said_.wave, kWaveBars);
+  }
+  said_.now = line.words != NULL && now - said_.at < line.count * 1000ull / kVoiceRate + kLateMs;
+  said_.how = said_.at == speaker_.started() && !mine ? speaker_.last() : kNotYet;
+}
+
+void Screen::fill(uint64_t now) {
+  listen(now);
+  focus_[place_] = page_.focus;
+  size_t slots = 0;
+  if (!drive_at_ || now - drive_at_ >= 2000) {
+    drive_at_ = now;
+    has_drive_ = link_.get_memory(&memory_) && memory_.count;
+    if (!has_drive_ && place_ == kDriveLayout) back();
+  }
+  if (place_ == kJournalLayout) {
+    if (!journal_at_ || now - journal_at_ >= 1000) {
+      char text[4096];
+      journal_at_ = now;
+      (void)link_.tail(text, sizeof(text));
+      read_journal(text, &journal_);
+    }
+    if (page_.focus >= journal_.count) page_.focus = journal_.count ? journal_.count - 1 : 0;
+    slots = journal_.count;
+    view_journal(journal_, page_.focus, &view_);
+  } else if (place_ == kDriveLayout) {
+    slots = kDriveButtons;
+    view_drive(memory_, &view_);
+  } else {
+    Shown s;
+    memset(&s, 0, sizeof(s));
+    s.car = &car_;
+    s.now = now;
+    s.said = said_;
+    s.talk = talk_from(lifecycle_.settings().get("talk", "normal"));
+    s.units = units();
+    s.talking = speaker_.busy();
+    s.checked = speaker_.cue();
+    s.spoken = speaker_.last();
+    s.waiting = waiting_;
+    s.awake = car_.awake(now);
+    s.drive = has_drive_ ? &memory_.drives[memory_.count - 1] : NULL;
+    background_.show(now, &s);
+    if (place_ == kTestLayout) {
+      slots = kTestButtons;
+      view_test(s, page_.focus, &view_);
+    } else {
+      slots = kHomeButtons;
+      view_home(s, page_.focus, &view_);
+    }
+  }
+  if (slots != slots_) {
+    slots_ = slots;
+    items_.clear();
+    for (size_t i = 0; i < slots; ++i) items_.add("");
+  }
+  page_.items = &items_;
+  painter_.show(view_, page_);
+}
+
+void Screen::choose(size_t slot, uint64_t now) {
+  if (place_ == kDriveLayout) {
+    back();
+  } else if (place_ == kHomeLayout) {
+    if (slot == kHomeQuiet) {
+      if (background_.there()) background_.ask(now, background_.quiet() ? kWishNoQuiet : kWishQuiet, 0);
+    } else if (slot == kHomeHear) {
+      ask(static_cast<Cue>(next_cue_), now);
+    } else if (slot == kHomeDrive) {
+      if (has_drive_) go(kDriveLayout);
+    } else if (slot == kHomeTest) {
+      go(kTestLayout);
+    }
+  } else if (place_ == kTestLayout) {
+    if (slot == kTestCheck) {
+      ask(kRadioCheck, now);
+    } else if (slot == kTestLater) {
+      link_.note("Asked the background to talk in 30 s");
+      background_.ask(now, kWishTalk, now + kLaterMs);
+    } else if (slot == kTestJournal) {
+      journal_at_ = 0;
+      go(kJournalLayout);
+    } else {
+      back();
+    }
   }
 }
 
 void Screen::say_waiting(uint64_t now) {
   if (waiting_ == kCueCount) return;
+  speaker_.set_manner(mood_from(lifecycle_.settings().get("mood", "cheeky")), units());
   if (speaker_.say(waiting_, now)) {
     // Round the cues, so that every line is heard in the end.
     if (waiting_ != kRadioCheck && ++next_cue_ == kCueCount) next_cue_ = kStart;
@@ -189,14 +264,17 @@ void Screen::run() {
     (void)car_.look(now);
     background_.look(now);
     for (nbt::ui::NavEvent event; window_.next(now, &event);) {
-      const nbt::ui::Action action = window_.handle(page(), event);
+      const nbt::ui::Action action = window_.handle(page_, event);
       if (action.kind == nbt::ui::Action::kQuit) {
         log_info("BACK held: closing");
         lifecycle_.request_stop();
       } else if (action.kind == nbt::ui::Action::kBack) {
-        view_ = kMain;
-      } else if (action.kind == nbt::ui::Action::kChoose && view_ == kMain) {
+        back();
+      } else if (action.kind == nbt::ui::Action::kChoose) {
         choose(action.index, now);
+      } else if (action.kind == nbt::ui::Action::kOther) {  // the buttons are side by side
+        if (event.key == nbt::ui::kNavLeft) (void)nbt::ui::move_focus(page_, nbt::ui::kNavPrev, 1);
+        if (event.key == nbt::ui::kNavRight) (void)nbt::ui::move_focus(page_, nbt::ui::kNavNext, 1);
       }
       fill(now);
     }
@@ -213,13 +291,13 @@ void Screen::run() {
     (void)lifecycle_.consume_show_requested();
     fill(now);
     draw(now);
-    window_.wait(speaker_.busy() || waiting_ != kCueCount ? 50 : 250);
+    window_.wait(speaker_.busy() || waiting_ != kCueCount ? 50 : said_.now ? 100 : 250);
   }
 }
 
 int run_screen(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   nbt::ui::Window window;
-  const nbt::ui::WindowConfig look = {"Crew Chief", 0, 0, false, NULL, 0};
+  const nbt::ui::WindowConfig look = {"CoDriver", 0, 0, false, NULL, 0};
   if (!window.open(lifecycle, look)) return 1;
   Screen* screen = new Screen(lifecycle, window, car, link);  // large: not on the stack
   int result = 1;
@@ -240,7 +318,7 @@ int run_screen(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
 }  // namespace crew
 
 int main(int argc, char** argv) {
-  nbt::app::log_init("crewchief");
+  nbt::app::log_init("codriver");
   nbt::app::Lifecycle lifecycle;
   const int started = lifecycle.init(argc, argv);
   if (started != 0) return started;

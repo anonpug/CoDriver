@@ -69,25 +69,45 @@ bool Link::put(const char* name, const Pair& pair) const {
   return write_whole(name, text, static_cast<size_t>(n));
 }
 
-bool Link::put_drive(const DriveRecord& d) const {
-  char text[96];
-  const int n = snprintf(text, sizeof(text), "drive1 %d %d %d %d %d end\n", d.minutes, d.corners, d.stops, d.side, d.revs);
-  return write_whole("drive", text, static_cast<size_t>(n));
+bool Link::put_turns(const size_t* turns, size_t count) const {
+  char text[1024];
+  size_t used = static_cast<size_t>(snprintf(text, sizeof(text), "turns1 %u", static_cast<unsigned>(count)));
+  for (size_t i = 0; i < count && used < sizeof(text); ++i)
+    used += static_cast<size_t>(snprintf(text + used, sizeof(text) - used, " %u", static_cast<unsigned>(turns[i])));
+  if (used < sizeof(text)) used += static_cast<size_t>(snprintf(text + used, sizeof(text) - used, " end\n"));
+  return used < sizeof(text) && write_whole("turns", text, used);
 }
 
-bool Link::get_drive(DriveRecord* drive) const {
-  char p[448], text[96], end[4];
-  if (!path("drive", p, sizeof(p))) return false;
+bool Link::get_turns(size_t* turns, size_t count) const {
+  for (size_t i = 0; i < count; ++i) turns[i] = 0;
+  char p[448], text[1024];
+  if (!path("turns", p, sizeof(p))) return false;
   const int fd = ::open(p, O_RDONLY);
   if (fd < 0) return false;
   text[read_some(fd, text, sizeof(text) - 1)] = 0;
   ::close(fd);
-  DriveRecord d;
-  if (sscanf(text, "drive1 %d %d %d %d %d %3s", &d.minutes, &d.corners, &d.stops, &d.side, &d.revs, end) != 6 ||
-      strcmp(end, "end") || d.minutes < 0 || d.corners < 0 || d.stops < 0)
-    return false;
-  *drive = d;
+  unsigned had;
+  int at = 0;
+  if (sscanf(text, "turns1 %u%n", &had, &at) != 1 || had != count || !strstr(text, " end\n")) return false;
+  char* next = text + at;
+  for (size_t i = 0; i < count; ++i) turns[i] = strtoul(next, &next, 10) % 1000;
   return true;
+}
+
+bool Link::put_memory(const Memory& memory) const {
+  char text[4096];
+  const size_t n = write_memory(memory, text, sizeof(text));
+  return n && write_whole("drives", text, n);
+}
+
+bool Link::get_memory(Memory* memory) const {
+  char p[448], text[4096];
+  if (!path("drives", p, sizeof(p))) return false;
+  const int fd = ::open(p, O_RDONLY);
+  if (fd < 0) return false;
+  text[read_some(fd, text, sizeof(text) - 1)] = 0;
+  ::close(fd);
+  return read_memory(text, memory);
 }
 
 bool Link::get(const char* name, Pair* pair) const {

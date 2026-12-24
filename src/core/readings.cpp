@@ -51,13 +51,16 @@ Reading take_reading(ReadingId id, const char* json) {
   return r;
 }
 
-void reading_text(ReadingId id, const Reading& r, char* out, size_t size) {
+Units units_from(const char* setting) { return !strcmp(setting, "metric") ? kMetric : kImperial; }
+
+void reading_text(ReadingId id, const Reading& r, Units units, char* out, size_t size) {
+  const bool metric = units == kMetric;
   if (!r.known) {
     snprintf(out, size, "%s", r.refused ? "Not usable" : "Waiting");
   } else if (id == kFuel) {
-    snprintf(out, size, "%.1f gal", r.raw / 3.785411784);
+    snprintf(out, size, metric ? "%.0f L" : "%.1f gal", metric ? r.raw : r.raw / 3.785411784);
   } else if (id == kSpeed) {
-    snprintf(out, size, "%.0f mph", r.raw / 1.609344);
+    snprintf(out, size, metric ? "%.0f km/h" : "%.0f mph", metric ? r.raw : r.raw / 1.609344);
   } else if (id == kRevs) {
     snprintf(out, size, "%.0f rpm", r.raw);
   } else if (id == kGear) {  // as other projects found: neutral, reverse, park, then drive
@@ -69,8 +72,7 @@ void reading_text(ReadingId id, const Reading& r, char* out, size_t size) {
   } else if (id == kWheel) {
     snprintf(out, size, "%.0f\xC2\xB0", r.raw);
   } else {
-    snprintf(out, size, "%.0f \xC2\xB0"
-             "F", r.raw * 9 / 5 + 32);
+    snprintf(out, size, "%.0f \xC2\xB0%c", metric ? r.raw : r.raw * 9 / 5 + 32, metric ? 'C' : 'F');
   }
 }
 

@@ -20,10 +20,10 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = Path(os.environ.get("NBT_CREWCHIEF_APP", ROOT / "build/nbt-crewchief-host"))
+APP = Path(os.environ.get("NBT_CODRIVER_APP", ROOT / "build/nbt-codriver-host"))
 MGR_DIR = Path(os.environ.get("NBT_MGR_DIR", ROOT.parent / "manager"))
 SDK_DIR = Path(os.environ.get("NBT_SDK_DIR", ROOT.parent / "sdk"))
-MIXER = Path(os.environ.get("NBT_CREWCHIEF_MIXER", ROOT / "build/tests/host/mixer"))
+MIXER = Path(os.environ.get("NBT_CODRIVER_MIXER", ROOT / "build/tests/host/mixer"))
 
 PUSH, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 
@@ -52,10 +52,14 @@ def xvfb():
 class App:
     """The application, its log (standard error) read by line."""
 
-    def __init__(self, env, args=(), pass_fds=()):
+    def __init__(self, env, args=(), pass_fds=(), page=None):
         full = {k: v for k, v in os.environ.items() if not k.startswith("NBT_")}
         full.update(env)
-        self.proc = subprocess.Popen([str(APP), *args], stdout=subprocess.DEVNULL,
+        command = [str(APP), *args]
+        if page:  # NBT Manager hands the phone's page over as descriptor 11
+            command = [sys.executable, "-c", "import os, sys; fd = os.open(sys.argv[1], os.O_RDWR); os.dup2(fd, 11);"
+                       "os.execv(sys.argv[2], sys.argv[2:])", str(page), *command]
+        self.proc = subprocess.Popen(command, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.PIPE, env=full, pass_fds=pass_fds)
         self.lines, self.seen, self.buf = [], [], b""
 
@@ -111,16 +115,17 @@ class CheckLaunchTest(unittest.TestCase):
                 os.close(lease_fd)
 
 
-def words(cue):
-    """A pattern for any of a cue's lines."""
-    lines = (line.partition("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines())
-    return '"(' + "|".join(re.escape(text) for name, _, text in lines if re.fullmatch(cue + r"_\d+", name)) + ')"'
+def words(cue, mood="", without="-"):
+    """A pattern for any of a cue's lines, or of those with one mark and without another."""
+    lines = (line.split("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines() if "|" in line and line[0] != "#")
+    return '"(' + "|".join(re.escape(text) for name, moods, text in lines
+                           if re.fullmatch(cue + r"_\d+", name) and mood in moods and without not in moods) + ')"'
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
 class LaunchTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="nbt-crewchief-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="nbt-codriver-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.data, self.car = self.tmp / "data", self.tmp / "car"
         self.data.mkdir()
@@ -159,11 +164,11 @@ class LaunchTest(unittest.TestCase):
     def temperatures(self, engine, oil):
         self.value("engine.temperature", '{"temperature":{"engine":%d,"oil":%d}}' % (engine, oil))
 
-    def launch(self, env, ready, fds=()):
+    def launch(self, env, ready, fds=(), page=None):
         full = {"NBT_LAUNCH": "user", "NBT_DATA_DIR": str(self.data), "NBT_CDS_DIR": str(self.car),
                 "NBT_AUDIO_MIXER": self.address, "NBT_NO_AUDIO": "1"}
         full.update(env)
-        app = App(full, pass_fds=fds)
+        app = App(full, pass_fds=fds, page=page)
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(ready)
         return app
@@ -194,6 +199,18 @@ class LaunchTest(unittest.TestCase):
         time.sleep(0.1)
         self.move()
 
+    def back(self):
+        self.move(BACK)
+        time.sleep(0.1)
+        self.move()
+        time.sleep(0.3)
+
+    def car_test(self):
+        """From the first button of the home page to the first of the test's."""
+        self.go(3)
+        self.push()
+        time.sleep(0.3)
+
     def go(self, rows):
         for _ in range(abs(rows)):
             self.move(turn=1 if rows > 0 else -1)
@@ -218,8 +235,8 @@ class LaunchTest(unittest.TestCase):
     def test_the_screen_talks(self):
         self.mixer()
         app = self.screen()
-        self.go(2)
-        self.push()
+        self.car_test()
+        self.push()  # "Radio check"
         app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.assertGreater(self.loudest(), 8000)
         self.move(BACK)
@@ -229,7 +246,7 @@ class LaunchTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_no_mixer_is_said_so(self):
         app = self.screen()
-        self.go(2)
+        self.car_test()
         self.push()
         app.wait(r'Screen, No sound path: "Co-driver here', 5)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
@@ -240,7 +257,8 @@ class LaunchTest(unittest.TestCase):
         self.mixer()
         service, app = self.service(), self.screen()
         self.until(lambda: (self.data / "answer").exists(), 3)
-        self.go(4)
+        self.car_test()
+        self.go(1)
         self.push()
         self.until(lambda: "Asked the background" in self.journal(), 3)
         time.sleep(0.5)
@@ -257,7 +275,7 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         time.sleep(12)  # cold for 10 s
         self.temperatures(90, 84)
-        service.wait(r'Mixed with music: "Oil\'s (warm|up)', 15)
+        service.wait(f"Mixed with music: {words('oil_warm', without='m')}", 15)
         self.assertGreater(self.loudest(), 8000)
         self.temperatures(95, 95)
         time.sleep(3)
@@ -266,6 +284,20 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(journal.count('music: "Oil'), 1, journal)
         for line in ("Background started", "Oil 68 \u00b0F (car says 20.0)", "Fuel 3.2 gal (car says 12.0)",
                      "Oil 183 \u00b0F (car says 84.0)"):
+            self.assertIn(line, journal)
+
+    def test_metric(self):
+        self.mixer()
+        self.temperatures(20, 20)
+        self.value("sensors.fuel", '{"fuel":{"range":120,"reserve":0,"tanklevel":12}}')
+        service = self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data",
+                               "NBT_SETTING_UNITS": "metric"}, r"ready, service")
+        time.sleep(1)
+        self.temperatures(90, 135)
+        service.wait(f"Mixed with music: {words('oil_hot', without='i')}", 20)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+        journal = self.journal()
+        for line in ("Oil 20 \u00b0C", "Fuel 12 L"):
             self.assertIn(line, journal)
 
     def test_the_background_talks_about_the_driving(self):
@@ -288,7 +320,58 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         self.assertIn("side -4.51 to ", self.journal())
 
-    def test_a_paused_sentence_is_not_finished_later(self):
+    def test_the_phone_page_and_the_memory(self):
+        """What earlier drives left, on the phone and in his first words."""
+        self.mixer()
+        drive = "23 6 2 451 5240 8 %d end\n"
+        end = 29967725  # 2026-12-23 22:05 in minutes
+        (self.data / "drives").write_text("drives1 12 2\n" + drive % (end - 600) + drive.replace(" 8 ", " 6 ") % (end - 10))
+        (self.data / "journal").write_text('1798000000 Navigation voice: "Hello there"\n1798000001 Dropped: "Not heard"\n')
+        self.value("vehicle.time", '{"time":{"hour":22,"minute":5,"second":0,"date":23,"month":12,"weekday":3,"year":2026}}')
+        self.value("driving.gear", '{"gear":5}')
+        self.value("driving.speedActual", '{"speedActual":0}')
+        page = self.tmp / "page"
+        page.touch()
+        service = self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data,companion", "NBT_COMPANION_FD": "11",
+                               "NBT_COMPANION_EVENTS": str(self.tmp / "events"), "NBT_SETTING_MOOD": "calm"}, r"ready, service", page=page)
+        self.until(lambda: "Hello there" in page.read_text(), 3)
+        text = page.read_text()
+        for line in ("title\tCoDriver", "text\tListening", "progress\tSmoothness: 6 out of 10\t60", "text\t23 min, 2 big stops",
+                     "text\t6 firm corners, the hardest 0.46 g", "text\tSmoothness before that: 8"):
+            self.assertIn(line + "\n", text)
+        self.assertNotIn("Not heard", text)
+        time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        service.wait(f"Mixed with music: {words('back_soon', 'k')}", 10)
+        self.until(lambda: "comfortable" in page.read_text(), 8)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_a_drive_that_the_car_slept_after(self):
+        """It ended when the car was last awake, not when it woke up."""
+        clock = '{"time":{"hour":%d,"minute":5,"second":0,"date":%d,"month":12,"weekday":3,"year":2026}}'
+        self.value("vehicle.time", clock % (22, 22))
+        self.value("driving.gear", '{"gear":3}')
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.service()
+        time.sleep(1)
+        self.value("driving.gear", '{"gear":5}')
+        for i in range(66):
+            self.value("driving.speedActual", '{"speedActual":%d}' % (50 + i % 2))
+            time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":0}')
+        self.value("driving.gear", '{"gear":3}')
+        time.sleep(95)  # awake for 30 s, then asleep for a minute and more
+        self.assertFalse((self.data / "drives").exists())
+        self.value("vehicle.time", clock % (12, 23))
+        self.value("driving.speedActual", '{"speedActual":0}')
+        self.until(lambda: (self.data / "drives").exists(), 5)
+        self.assertIn(" 29966285 end", (self.data / "drives").read_text())  # 22:05 the evening before
+        self.value("driving.gear", '{"gear":5}')
+        self.value("driving.speedActual", '{"speedActual":40}')
+        service.wait(f": {words('start')}", 10)  # and not "Back already?"
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_a_sentence_ends_though_the_program_is_paused(self):
         self.mixer()
         self.value("driving.speedActual", '{"speedActual":0}')
         service = self.service()
@@ -296,12 +379,53 @@ class LaunchTest(unittest.TestCase):
         self.value("driving.speedActual", '{"speedActual":50}')
         self.until(lambda: self.loudest() > 8000, 5)
         service.proc.send_signal(signal.SIGSTOP)
-        time.sleep(4)
+        time.sleep(1.6)  # what was sent ahead before 0.0.7
+        heard = self.sound.stat().st_size
+        time.sleep(5)
         service.proc.send_signal(signal.SIGCONT)
-        service.wait(r'(Dropped|Mixed with music): "', 3)
+        service.wait(f"Mixed with music: {words('start')}", 3)
+        rest = array.array("h", self.sound.read_bytes()[heard:])
+        self.assertGreater(max(map(abs, rest)), 4000)
         # Stopped on the road: what the drive showed is written down all the same.
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         self.assertIn("Drive: 0 min", self.journal())
+
+    def test_the_rest_of_a_dropped_sentence(self):
+        """NBT Manager's mixer can throw away the rest of a line that it plays itself."""
+        server = socket.create_server(("127.0.0.1", int(self.address.split(":")[1])))
+        self.addCleanup(server.close)
+        prompts, times = [], []
+
+        def mix():
+            client = server.accept()[0]
+            stream = client.makefile("rb")
+            stream.read(8)
+            client.sendall(b"NBTMIXP 1\n")
+            while len(head := stream.read(4)) == 4:
+                data = stream.read(head[2] | head[3] << 8)
+                if head[:1] == b"B":
+                    prompts.append(b"")
+                    times.append([time.monotonic()])
+                elif head[:1] == b"P":
+                    prompts[-1] += data
+                else:
+                    times[-1].append(time.monotonic())
+                    first = len(prompts) == 1
+                    time.sleep(1.5 if first else 0.3)
+                    client.sendall(bytes([ord("D"), 0, 1, 0, 0 if first else 2]))
+            client.close()
+
+        threading.Thread(target=mix, daemon=True).start()
+        self.temperatures(120, 120)
+        service = self.service()
+        service.wait(f"Mixed with music: {words('engine_hot')}", 25)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+        self.assertEqual(len(prompts), 2)
+        whole, rest = prompts
+        self.assertLess(times[0][1] - times[0][0], 0.5)  # sent at once
+        self.assertTrue(whole.endswith(bytes(12800)))  # 0.4 s of silence
+        self.assertTrue(whole.endswith(rest))
+        self.assertGreater(len(rest), len(whole) - 2 * 16000 * 1.5)  # none is lost
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_everything_works_while_driving(self):
@@ -314,16 +438,21 @@ class LaunchTest(unittest.TestCase):
         self.until(lambda: (self.data / "answer").read_text().endswith(" 1\n"), 3)
         self.value("driving.speedActual", '{"speedActual":50}')
         time.sleep(1.5)
-        self.go(2)
-        self.push()  # "Talk now"
-        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.go(1)
-        self.push()  # "Hear its lines"
+        self.push()  # "Hear a line"
         app.wait(f"Screen, Mixed with music: {words('start')}", 15)
+        self.go(-1)
+        self.car_test()
+        self.push()  # "Radio check"
+        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
         self.go(1)
         self.push()
         self.until(lambda: "Asked the background" in self.journal(), 3)
-        self.go(-4)
+        self.go(1)
+        self.push()  # "Journal", and back home to where the cursor was
+        self.back()
+        self.back()
+        self.go(-3)
         self.push()
         self.until(lambda: (self.data / "answer").read_text().endswith(" 0\n"), 3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
@@ -348,15 +477,16 @@ class LaunchTest(unittest.TestCase):
         watcher = threading.Thread(target=watch)
         watcher.start()
         self.addCleanup(lambda: (done.set(), watcher.join()))
-        self.go(2)
+        self.car_test()
         self.value("driving.speedActual", '{"speedActual":50}')
         self.until(lambda: talks("words"), 8)
-        self.push()  # "Talk now", in the middle of his sentence
+        self.push()  # "Radio check", in the middle of his sentence
         app.wait(r'Screen, Mixed with music: "Co-driver here', 25)
         journal = self.journal()
         self.assertEqual(journal.count("music"), 2, journal)
         # And the other way round: the background waits for the screen.
-        self.go(1)
+        self.back()
+        self.go(-2)
         self.push()
         self.until(lambda: talks("words-screen"), 3)
         self.temperatures(135, 100)
@@ -435,7 +565,7 @@ class LaunchTest(unittest.TestCase):
 class PackageTest(unittest.TestCase):
     def test_nbt_manager_takes_the_package(self):
         """`make package` with this checkout's program, signed with a throw-away key."""
-        verify, program = MGR_DIR / "build/nbt-verify", ROOT / "build/nbt-crewchief-native"
+        verify, program = MGR_DIR / "build/nbt-verify", ROOT / "build/nbt-codriver-native"
         if not verify.exists() or not program.exists():
             if os.environ.get("NBT_REQUIRE_PACKAGES"):
                 self.fail("the program or build/nbt-verify is missing")
@@ -448,10 +578,10 @@ class PackageTest(unittest.TestCase):
                                    f"NBT_MGR_DIR={MGR_DIR.resolve()}", f"NBT_SDK_DIR={SDK_DIR.resolve()}"],
                                   cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
-            lines = subprocess.run([str(verify), "--platform", "qnx6.5-armv7le", str(out), str(public), "crewchief",
+            lines = subprocess.run([str(verify), "--platform", "qnx6.5-armv7le", str(out), str(public), "codriver",
                                     "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout.splitlines()
-            for line in ("app=crewchief", "bridge=1.10", "bridge-uses=show,controller",
-                         "bridge-optional=status,live-settings,touch,car-data,service",
+            for line in ("app=codriver", "bridge=1.10", "bridge-uses=show,controller",
+                         "bridge-optional=status,live-settings,touch,car-data,service,companion",
                          "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
                          "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,"
                          "driving.mode,driving.DSCActive,vehicle.time"):

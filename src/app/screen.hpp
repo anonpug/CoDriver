@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-/* The pages in NBT Manager's look. */
+/* What is on each page: from the state of things to a View (app/view.hpp). */
 #ifndef CREW_APP_SCREEN_HPP
 #define CREW_APP_SCREEN_HPP
 
@@ -7,47 +7,51 @@
 
 #include "app/car.hpp"
 #include "app/speaker.hpp"
-#include "core/link.hpp"
-#include "nbt/ui/page.hpp"
+#include "app/view.hpp"
+#include "core/codriver.hpp"
+#include "core/journal.hpp"
+#include "core/memory.hpp"
 
 namespace crew {
 
-enum Row {
-  kRowQuiet,
-  kRowDrive,
-  kRowTalk,
-  kRowChat,
-  kRowLater,
-  kRowReadings,
-  kRowBackground = kRowReadings + kReadingCount,
-  kRowJournal,
-  kRowCount
+enum HomeButton { kHomeQuiet, kHomeHear, kHomeDrive, kHomeTest, kHomeButtons };
+enum TestButton { kTestCheck, kTestLater, kTestJournal, kTestBack, kTestButtons };
+enum { kDriveButtons = 1 };  // back
+
+/* The last line heard from either process, while the screen was there. */
+struct Said {
+  VoiceLine line;  // no words: nothing yet
+  uint64_t at;     // when it began
+  bool now;        // it is still being said
+  Spoken how;      // of this screen's own lines; kNotYet: the background's
+  uint8_t wave[kWaveBars];
 };
 
 struct Shown {
   const Car* car;
-  bool talking;
-  Cue cue;                     // the last line said here
+  uint64_t now;
+  Said said;
+  Units units;                 // the owner's setting
+  Talk talk;                   // the owner's setting
+  Cue checked;                 // the last line this screen said
   Spoken spoken;               // and how it went
+  bool talking;                // it is saying it
   int seconds_left;            // until the background talks; -1: not asked
   bool asked_service, service; // the background: asked, and there
   unsigned service_minutes;
   bool quiet;                  // until Park
   Cue waiting;                 // asked for here while the background talks; kCueCount: none
   bool awake;                  // the car's values change
-  const char* words;           // being said, "" for none
   const DriveRecord* drive;    // NULL: none yet
 };
 
-/* Fills `page` and its rows; the focus stays. */
-void fill_main(const Shown& shown, nbt::ui::ItemList<kRowCount>& rows, nbt::ui::Page& page);
+/* Each fills all of `view`; `focus` is the slot the cursor is on. */
+void view_home(const Shown& shown, size_t focus, View* view);
+void view_test(const Shown& shown, size_t focus, View* view);
+/* The last of `memory`'s, which has one. */
+void view_drive(const Memory& memory, View* view);
 
-enum { kDriveRows = 5 };
-void fill_drive(const DriveRecord& drive, nbt::ui::ItemList<kDriveRows>& rows, nbt::ui::Page& page);
-
-enum { kJournalRows = 40 };
-/* The newest first. `text`: Link::tail()'s. */
-void fill_journal(const char* text, nbt::ui::ItemList<kJournalRows>& rows, nbt::ui::Page& page);
+void view_journal(const Journal& journal, size_t focus, View* view);
 
 }  // namespace crew
 
