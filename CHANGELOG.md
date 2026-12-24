@@ -7,7 +7,10 @@ Before 0.0.7 its name was Crew Chief. The readings and their units have not been
 
 - The new name, CoDriver. For NBT Manager it is a new app: uninstall Crew Chief, or both will talk. Settings do not move over.
 - New screens: his words large with the shape of his voice, gauges beside them, a page for the last drive and one for the test in the car.
-- New: a stage report when you park, his memory of earlier drives, moods (cheeky, hyped, calm), a page in NBT Manager's phone app, and 316 lines instead of 85, with rare ones and some for holidays.
+- Fixed: the end of a line could be cut. A line now goes to the mixer as a whole, with a short silence behind it, and what
+  the mixer throws away is said again from the last pause.
+- New: the setting Units, imperial or metric, for the screen and for what he says.
+- New: a stage report when you park, his memory of earlier drives, moods (cheeky, hyped, calm), a page in NBT Manager's phone app, and 335 lines instead of 85, with rare ones and some for holidays.
 - His voice is clean now, without the sound of an intercom.
 - When something cuts him off, he is ready again after ten seconds instead of a minute, so a warning is repeated sooner.
 

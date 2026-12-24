@@ -34,7 +34,7 @@ class Watch {
   }
   /* The first value of each; then each step of 10 degrees or 5 litres, and each
    * change of the drive mode and the stability control. */
-  void note_values(uint64_t now) {
+  void note_values(uint64_t now, Units units) {
     for (int i = 0; i < kReadingCount; ++i) {
       const Reading& r = car_.reading(i);
       const double step = i == kFuel ? 5 : i >= kDriveMode ? 1 : 10;
@@ -44,7 +44,7 @@ class Watch {
         if (fabs(r.raw - noted_[i]) < step || now - told_at_[i] < kNoteEveryMs) continue;
       }
       char value[32], line[96];
-      reading_text(static_cast<ReadingId>(i), r, value, sizeof(value));
+      reading_text(static_cast<ReadingId>(i), r, units, value, sizeof(value));
       snprintf(line, sizeof(line), "%s %s (car says %.1f)", kReadings[i].name, value, r.raw);
       link_.note(line);
       told_[i] = true;
@@ -91,7 +91,8 @@ bool note_trip(Codriver& codriver, const CarTime& time, const Link& link, Memory
 Talk take_settings(const nbt::app::Lifecycle& lifecycle, Codriver& codriver, Speaker& speaker) {
   const Talk talk = talk_from(lifecycle.settings().get("talk", "normal"));
   codriver.set_talk(talk);
-  speaker.set_mood(mood_from(lifecycle.settings().get("mood", "cheeky")));
+  speaker.set_manner(mood_from(lifecycle.settings().get("mood", "cheeky")),
+                     units_from(lifecycle.settings().get("units", "imperial")));
   return talk;
 }
 
@@ -138,7 +139,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     }
     // Without news the values are old ones: as if nobody had looked.
     if (car.look(now) && car.awake(now)) {
-      watch.note_values(now);
+      watch.note_values(now, units_from(lifecycle.settings().get("units", "imperial")));
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
       codriver.set_start(car.hour(), greeting(*memory, car.time()));
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));

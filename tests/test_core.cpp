@@ -29,10 +29,21 @@ static void readings() {
   CHECK(take_reading(kOil, "").refused && take_reading(kOil, "{\"oil\":").refused);
   CHECK(take_reading(kOil, "{\"oil\":\"84\"}").refused && take_reading(kOil, "{\"oil\":84").refused);
   char text[32];
-  reading_text(kOil, take_reading(kOil, both), text, sizeof(text));
+  reading_text(kOil, take_reading(kOil, both), kImperial, text, sizeof(text));
   CHECK(!strcmp(text, "183 \xC2\xB0" "F"));
-  reading_text(kFuel, take_reading(kFuel, "{\"tanklevel\":12}"), text, sizeof(text));
+  reading_text(kFuel, take_reading(kFuel, "{\"tanklevel\":12}"), kImperial, text, sizeof(text));
   CHECK(!strcmp(text, "3.2 gal"));
+  const char* const metric[][2] = {
+      {"84 \xC2\xB0" "C", "{\"oil\":84}"}, {"12 L", "{\"tanklevel\":12}"},
+      {"50 km/h", "{\"speedActual\":50}"}, {"-4 \xC2\xB0" "C", "{\"temperatureExterior\":-4}"}};
+  const ReadingId ids[] = {kOil, kFuel, kSpeed, kOutside};
+  for (int i = 0; i < 4; ++i) {
+    char json[64];
+    snprintf(json, sizeof(json), "{\"%s\":%s", kReadings[ids[i]].key, strchr(metric[i][1], ':') + 1);
+    reading_text(ids[i], take_reading(ids[i], json), kMetric, text, sizeof(text));
+    CHECK(!strcmp(text, metric[i][0]));
+  }
+  CHECK(units_from("metric") == kMetric && units_from("imperial") == kImperial && units_from("") == kImperial);
 }
 
 static Reading oil(double c) {
@@ -836,25 +847,42 @@ static void memories() {
   for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) CHECK(!read_memory(bad[i], &m));
 }
 
-/* Each mood has its own lines in turn, and a rare one now and then. */
+/* Each mood has its own lines in turn, none in the other units, and a rare one
+ * now and then. What is said with a number is said in both units. */
 static void moods() {
   CHECK(mood_from("hyped") == kHyped && mood_from("calm") == kCalm && mood_from("cheeky") == kCheeky && mood_from("?") == kCheeky);
   const Mood all[] = {kCheeky, kHyped, kCalm};
   for (int c = 0; c < kCueCount; ++c) {
     const VoiceCue cue = voice(static_cast<Cue>(c));
-    for (int k = 0; k < 3; ++k) {
+    int in_units[2] = {0, 0};
+    for (size_t i = 0; i < cue.count; ++i) {
+      if (cue.lines[i].moods & kImperialOnly) ++in_units[0];
+      if (cue.lines[i].moods & kMetricOnly) ++in_units[1];
+      const char* const names[] = {"gallon", " mile", "liter", "kilometer", "degree"};
+      for (int u = 0; u < 5; ++u)
+        if (strstr(cue.lines[i].words, names[u])) CHECK(cue.lines[i].moods & (kImperialOnly | kMetricOnly));
+    }
+    CHECK(in_units[0] == in_units[1]);
+    for (int k = 0; k < 6; ++k) {
+      const Mood mood = all[k / 2];
+      const Units units = k % 2 ? kMetric : kImperial;
+      const unsigned other = k % 2 ? kImperialOnly : kMetricOnly;
       size_t usual = 0, rare = 0, last = 0;
       for (size_t i = 0; i < cue.count; ++i)
-        if (cue.lines[i].moods & all[k]) ++(cue.lines[i].moods & kRare ? rare : usual);
+        if ((cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
       if (c != kRadioCheck && c != kBackground) CHECK(usual);
       std::string heard(cue.count, '.');
       for (size_t turn = 0; turn < usual; ++turn) {
-        last = pick_line(cue, all[k], last, 1) + 1;
-        CHECK(last <= cue.count && heard[last - 1] == '.' && (cue.lines[last - 1].moods & all[k]) && !(cue.lines[last - 1].moods & kRare));
+        last = pick_line(cue, mood, units, last, 1) + 1;
+        CHECK(last <= cue.count && heard[last - 1] == '.' && (cue.lines[last - 1].moods & mood) &&
+              !(cue.lines[last - 1].moods & (kRare | other)));
         heard[last - 1] = 'x';
       }
-      if (rare) CHECK(cue.lines[pick_line(cue, all[k], last, 10)].moods & kRare);
-      for (uint32_t chance = 0; chance < 500; ++chance) CHECK(pick_line(cue, all[k], 0, chance) < cue.count);
+      if (rare) CHECK(cue.lines[pick_line(cue, mood, units, last, 10)].moods & kRare);
+      for (uint32_t chance = 0; chance < 500; ++chance) {
+        const size_t pick = pick_line(cue, mood, units, 0, chance);
+        CHECK(pick < cue.count && !(cue.lines[pick].moods & other));
+      }
     }
   }
 }
@@ -922,6 +950,19 @@ static void voices() {
         all += n;
       }
       CHECK(all == cue.lines[i].count && all > 16000 && all < 16000 * 12);
+      size_t last = 0;
+      for (size_t before = 0; before <= all; before += 4000) {
+        const size_t pause = voice_pause(cue.lines[i], before);
+        CHECK(pause <= before && pause >= last);
+        last = pause;
+      }
+      VoiceReader whole, rest;  // the same from there on
+      whole.start(cue.lines[i]);
+      for (size_t at = 0; at < last; ++at) whole.read(pcm, 1);
+      rest.start(cue.lines[i]);
+      rest.skip(last);
+      int16_t a[333], b[333];
+      CHECK(whole.read(a, 333) == rest.read(b, 333) && !memcmp(a, b, sizeof(a)));
       CHECK(power / all > 500.0 * 500 && power / all < 12000.0 * 12000);
     }
   }

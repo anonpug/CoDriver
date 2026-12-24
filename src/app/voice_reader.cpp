@@ -53,24 +53,57 @@ size_t VoiceReader::read(int16_t* out, size_t max) {
   return n;
 }
 
+void VoiceReader::skip(size_t count) {
+  int16_t pcm[256];
+  while (count) {
+    const size_t part = read(pcm, count < 256 ? count : 256);
+    if (!part) return;
+    count -= part;
+  }
+}
+
+size_t voice_pause(const VoiceLine& line, size_t before) {
+  const size_t kPart = kVoiceRate / 100, kPauseParts = 12;  // 10 ms; 120 ms
+  const int kSilent = 500;
+  int16_t pcm[kVoiceRate / 100];
+  VoiceReader reader;
+  reader.start(line);
+  size_t pause = 0, quiet = 0;
+  for (size_t at = 0; at + kPart <= before && reader.read(pcm, kPart) == kPart; at += kPart) {
+    int loudest = 0;
+    for (size_t i = 0; i < kPart; ++i) loudest = pcm[i] > loudest ? pcm[i] : -pcm[i] > loudest ? -pcm[i] : loudest;
+    if (loudest < kSilent) {
+      ++quiet;
+    } else {
+      if (quiet >= kPauseParts && at > 2 * kPart) pause = at - 2 * kPart;  // just before the voice is back
+      quiet = 0;
+    }
+  }
+  return pause;
+}
+
 Mood mood_from(const char* setting) {
   return !strcmp(setting, "hyped") ? kHyped : !strcmp(setting, "calm") ? kCalm : kCheeky;
 }
 
-size_t pick_line(const VoiceCue& cue, Mood mood, size_t last, uint32_t chance) {
+size_t pick_line(const VoiceCue& cue, Mood mood, Units units, size_t last, uint32_t chance) {
+  const unsigned other = units == kMetric ? kImperialOnly : kMetricOnly;
   size_t rare = 0, usual = 0;
   for (size_t i = 0; i < cue.count; ++i)
-    if (cue.lines[i].moods & mood) ++(cue.lines[i].moods & kRare ? rare : usual);
+    if ((cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
   const bool any = !usual && !rare;  // none for this mood: all but the rare ones will do
   if (rare && (!usual || chance % 10 == 0)) {
     size_t skip = chance / 10 % rare;
-    for (size_t i = 0; i < cue.count; ++i)
-      if ((cue.lines[i].moods & mood) && (cue.lines[i].moods & kRare) && !skip--) return i;
+    for (size_t i = 0; i < cue.count; ++i) {
+      const unsigned moods = cue.lines[i].moods;
+      if ((moods & mood) && (moods & kRare) && !(moods & other) && !skip--) return i;
+    }
   }
   size_t skip = last || any ? 0 : chance / 10 % usual;
   for (size_t k = 0; k < 2 * cue.count; ++k) {
     const size_t i = (last + k) % cue.count;
-    if (!(cue.lines[i].moods & kRare) && (any || (cue.lines[i].moods & mood)) && !skip--) return i;
+    const unsigned moods = cue.lines[i].moods;
+    if (!(moods & (kRare | other)) && (any || (moods & mood)) && !skip--) return i;
   }
   return 0;
 }

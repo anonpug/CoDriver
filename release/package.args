@@ -21,6 +21,8 @@ talk|Talk about my driving|normal|normal,often,rarely,warnings,off
 --setting
 mood|Mood|cheeky|cheeky,hyped,calm
 --setting
+units|Units|imperial|imperial,metric
+--setting
 debug_log|Debug log|off|off,on
 --property
 Project|anonpug CoDriver

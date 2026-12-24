@@ -7,13 +7,14 @@
 #include <stdint.h>
 
 #include "core/cue.hpp"
+#include "core/readings.hpp"
 
 namespace crew {
 
 enum { kVoiceRate = 16000 };  // mono
 /* The setting "mood"; a line is for one or more of them. */
 enum Mood { kCheeky = 1, kHyped = 2, kCalm = 4 };
-enum { kRare = 8 };  // now and then only
+enum { kRare = 8, kImperialOnly = 16, kMetricOnly = 32 };  // now and then; with a number in these units
 Mood mood_from(const char* setting);
 
 struct VoiceLine {
@@ -27,12 +28,14 @@ struct VoiceCue {
   size_t count;
 };
 VoiceCue voice(Cue cue);
-/* Which of `cue`'s lines comes next: those for `mood` in turn after `last`
+/* Which of `cue`'s lines comes next: those for `mood` and `units` in turn after `last`
  * (from 1; 0: any, or each drive would begin the same), one time in ten a rare
  * one. `chance`: any number. */
-size_t pick_line(const VoiceCue& cue, Mood mood, size_t last, uint32_t chance);
+size_t pick_line(const VoiceCue& cue, Mood mood, Units units, size_t last, uint32_t chance);
 
 enum { kVoiceBlock = 256 };
+/* The last pause that ends before sample `before`: where to begin again. 0: the start. */
+size_t voice_pause(const VoiceLine& line, size_t before);
 /* Turns a line's sound into samples, from its start. */
 class VoiceReader {
  public:
@@ -40,6 +43,8 @@ class VoiceReader {
   void start(const VoiceLine& line);
   /* The next samples, `max` at most; 0 at the end. */
   size_t read(int16_t* out, size_t max);
+  /* Past the next `count` samples. */
+  void skip(size_t count);
 
  private:
   const uint8_t* at_;

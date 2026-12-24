@@ -130,6 +130,9 @@ int main(int argc, char** argv) {
   s.seconds_left = 24;
   crew::view_test(s, crew::kTestLater, &view);
   PICTURE("test");
+  s.units = crew::kMetric;
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("metric");
   crew::view_drive(memory, &view);
   PICTURE("drive");
   static crew::Memory first;

@@ -62,7 +62,7 @@ void put_gauge(const Shown& s, int id, double low, double high, Gauge* g) {
   put(g->name, kReadings[id].name);
   g->tone = kMuted;
   if (!s.car->granted()) return put(g->value, "Not allowed");
-  reading_text(static_cast<ReadingId>(id), r, g->value, sizeof(g->value));
+  reading_text(static_cast<ReadingId>(id), r, s.units, g->value, sizeof(g->value));
   if (!r.known) return;
   const double level = (r.raw - low) / (high - low) * 1000;
   g->level = static_cast<uint16_t>(level < 0 ? 0 : level > 1000 ? 1000 : level);
@@ -166,7 +166,7 @@ void view_test(const Shown& s, size_t focus, View* v) {
       c.tone = kWarn;
       continue;
     }
-    reading_text(static_cast<ReadingId>(i), r, c.value, sizeof(c.value));
+    reading_text(static_cast<ReadingId>(i), r, s.units, c.value, sizeof(c.value));
     if (r.known) {
       snprintf(c.raw, sizeof(c.raw), "Car: %.1f", r.raw);
       if (s.awake) c.tone = kGood;

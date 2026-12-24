@@ -115,6 +115,7 @@ class Screen {
     place_ = from == kJournalLayout ? kTestLayout : kHomeLayout;
     page_.focus = focus_[place_];
   }
+  Units units() const { return units_from(lifecycle_.settings().get("units", "imperial")); }
   void choose(size_t slot, uint64_t now);
   void listen(uint64_t now);
   void ask(Cue cue, uint64_t now) {
@@ -191,6 +192,7 @@ void Screen::fill(uint64_t now) {
     s.now = now;
     s.said = said_;
     s.talk = talk_from(lifecycle_.settings().get("talk", "normal"));
+    s.units = units();
     s.talking = speaker_.busy();
     s.checked = speaker_.cue();
     s.spoken = speaker_.last();
@@ -245,7 +247,7 @@ void Screen::choose(size_t slot, uint64_t now) {
 
 void Screen::say_waiting(uint64_t now) {
   if (waiting_ == kCueCount) return;
-  speaker_.set_mood(mood_from(lifecycle_.settings().get("mood", "cheeky")));
+  speaker_.set_manner(mood_from(lifecycle_.settings().get("mood", "cheeky")), units());
   if (speaker_.say(waiting_, now)) {
     // Round the cues, so that every line is heard in the end.
     if (waiting_ != kRadioCheck && ++next_cue_ == kCueCount) next_cue_ = kStart;

@@ -14,10 +14,11 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## What it does
 
-- **316 lines**, with rare ones, and some for holidays.
+- **335 lines**, with rare ones, and some for holidays.
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
 - **Mood**, in NBT Manager's settings for CoDriver: cheeky, hyped or calm.
+- **Units**, in the same place: °F, gallons and mph, or °C, liters and km/h, on the screen and in what he says.
 - **A phone page** in NBT Manager's app: the last drive and what he said.
 - **Quiet** silences him for the rest of the drive. Only a very hot engine or oil still gets a warning.
 - **Last drive** shows its smoothness, hardest corner, top revs, time, firm corners and big stops, and how smooth the drives before were.

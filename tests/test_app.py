@@ -115,11 +115,11 @@ class CheckLaunchTest(unittest.TestCase):
                 os.close(lease_fd)
 
 
-def words(cue, mood=""):
-    """A pattern for any of a cue's lines, or of those for a mood."""
+def words(cue, mood="", without="-"):
+    """A pattern for any of a cue's lines, or of those with one mark and without another."""
     lines = (line.split("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines() if "|" in line and line[0] != "#")
     return '"(' + "|".join(re.escape(text) for name, moods, text in lines
-                           if re.fullmatch(cue + r"_\d+", name) and mood in moods) + ')"'
+                           if re.fullmatch(cue + r"_\d+", name) and mood in moods and without not in moods) + ')"'
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
@@ -275,7 +275,7 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         time.sleep(12)  # cold for 10 s
         self.temperatures(90, 84)
-        service.wait(r'Mixed with music: "Oil\'s (warm|up)', 15)
+        service.wait(f"Mixed with music: {words('oil_warm', without='m')}", 15)
         self.assertGreater(self.loudest(), 8000)
         self.temperatures(95, 95)
         time.sleep(3)
@@ -284,6 +284,20 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(journal.count('music: "Oil'), 1, journal)
         for line in ("Background started", "Oil 68 \u00b0F (car says 20.0)", "Fuel 3.2 gal (car says 12.0)",
                      "Oil 183 \u00b0F (car says 84.0)"):
+            self.assertIn(line, journal)
+
+    def test_metric(self):
+        self.mixer()
+        self.temperatures(20, 20)
+        self.value("sensors.fuel", '{"fuel":{"range":120,"reserve":0,"tanklevel":12}}')
+        service = self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data",
+                               "NBT_SETTING_UNITS": "metric"}, r"ready, service")
+        time.sleep(1)
+        self.temperatures(90, 135)
+        service.wait(f"Mixed with music: {words('oil_hot', without='i')}", 20)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+        journal = self.journal()
+        for line in ("Oil 20 \u00b0C", "Fuel 12 L"):
             self.assertIn(line, journal)
 
     def test_the_background_talks_about_the_driving(self):
@@ -357,7 +371,7 @@ class LaunchTest(unittest.TestCase):
         service.wait(f": {words('start')}", 10)  # and not "Back already?"
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 
-    def test_a_paused_sentence_is_not_finished_later(self):
+    def test_a_sentence_ends_though_the_program_is_paused(self):
         self.mixer()
         self.value("driving.speedActual", '{"speedActual":0}')
         service = self.service()
@@ -365,12 +379,53 @@ class LaunchTest(unittest.TestCase):
         self.value("driving.speedActual", '{"speedActual":50}')
         self.until(lambda: self.loudest() > 8000, 5)
         service.proc.send_signal(signal.SIGSTOP)
-        time.sleep(4)
+        time.sleep(1.6)  # what was sent ahead before 0.0.7
+        heard = self.sound.stat().st_size
+        time.sleep(5)
         service.proc.send_signal(signal.SIGCONT)
-        service.wait(r'(Dropped|Mixed with music): "', 3)
+        service.wait(f"Mixed with music: {words('start')}", 3)
+        rest = array.array("h", self.sound.read_bytes()[heard:])
+        self.assertGreater(max(map(abs, rest)), 4000)
         # Stopped on the road: what the drive showed is written down all the same.
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         self.assertIn("Drive: 0 min", self.journal())
+
+    def test_the_rest_of_a_dropped_sentence(self):
+        """NBT Manager's mixer can throw away the rest of a line that it plays itself."""
+        server = socket.create_server(("127.0.0.1", int(self.address.split(":")[1])))
+        self.addCleanup(server.close)
+        prompts, times = [], []
+
+        def mix():
+            client = server.accept()[0]
+            stream = client.makefile("rb")
+            stream.read(8)
+            client.sendall(b"NBTMIXP 1\n")
+            while len(head := stream.read(4)) == 4:
+                data = stream.read(head[2] | head[3] << 8)
+                if head[:1] == b"B":
+                    prompts.append(b"")
+                    times.append([time.monotonic()])
+                elif head[:1] == b"P":
+                    prompts[-1] += data
+                else:
+                    times[-1].append(time.monotonic())
+                    first = len(prompts) == 1
+                    time.sleep(1.5 if first else 0.3)
+                    client.sendall(bytes([ord("D"), 0, 1, 0, 0 if first else 2]))
+            client.close()
+
+        threading.Thread(target=mix, daemon=True).start()
+        self.temperatures(120, 120)
+        service = self.service()
+        service.wait(f"Mixed with music: {words('engine_hot')}", 25)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+        self.assertEqual(len(prompts), 2)
+        whole, rest = prompts
+        self.assertLess(times[0][1] - times[0][0], 0.5)  # sent at once
+        self.assertTrue(whole.endswith(bytes(12800)))  # 0.4 s of silence
+        self.assertTrue(whole.endswith(rest))
+        self.assertGreater(len(rest), len(whole) - 2 * 16000 * 1.5)  # none is lost
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_everything_works_while_driving(self):

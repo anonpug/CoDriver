@@ -1,5 +1,6 @@
 # What the co-driver says: <cue>_<number>|<moods>|<words>. The moods (the setting
-# "mood") a line is for: c cheeky, h hyped, k calm; r: rare, one time in ten. The
+# "mood") a line is for: c cheeky, h hyped, k calm; r: rare, one time in ten; i or m:
+# only with imperial or metric units, for a line with a number in them. The
 # lines of a cue and mood take turns. The cues are src/core/cue.hpp's.
 # No line urges on, or claims to know the road ahead.
 # After a change: tools/make_voice.sh.
@@ -78,6 +79,10 @@ oil_warm_4|h|Oil's up to temperature! We are good to go!
 oil_warm_5|k|Oil's warm. Right then. That's one of us warmed up.
 oil_warm_6|k|Oil's up to temperature. It took its time, like my gran.
 oil_warm_7|k|Oil's warm. The engine says thank you for waiting.
+oil_warm_8|chi|Oil's hit one hundred and eighty degrees! That's not oil, that's soup!
+oil_warm_9|chm|Oil's past eighty degrees! That's not oil, that's soup!
+oil_warm_10|ki|Oil's at one hundred and eighty degrees. Ready when you are.
+oil_warm_11|km|Oil's past eighty degrees. Ready when you are.
 oil_cold_1|ch|Whoa, whoa, whoa! The oil's still cold!
 oil_cold_2|ch|Cold oil! Cold oil! You don't sprint straight out of bed, do you?
 oil_cold_3|ch|Easy! That oil's still thick as custard!
@@ -86,8 +91,13 @@ oil_cold_5|k|Easy! The oil's still cold.
 oil_cold_6|k|Cold oil and big revs. What did this engine ever do to you?
 oil_cold_7|k|Patience! Let the oil wake up first.
 engine_hot_1|chk|This one's no joke. The engine looks hot. Ease off and check your gauges.
-oil_hot_1|chk|No joke now. The oil's getting hot. Take it easy for a few miles.
+engine_hot_2|chki|No joke. The engine's past two hundred and forty degrees. Ease off and check your gauges.
+engine_hot_3|chkm|No joke. The engine's past one hundred and fifteen degrees. Ease off and check your gauges.
+oil_hot_1|chki|No joke now. The oil's getting hot. Take it easy for a few miles.
 oil_hot_2|chk|The oil is hot. Ease off, and let it cool down.
+oil_hot_3|chki|No joke now. The oil's past two hundred and sixty degrees. Ease off and let it cool.
+oil_hot_4|chkm|No joke now. The oil has hit one hundred and thirty degrees. Ease off and let it cool.
+oil_hot_5|chkm|No joke now. The oil's getting hot. Take it easy for a few kilometers.
 high_revs_1|ch|Oh, listen to that! That's my new ringtone!
 high_revs_2|ch|What a noise! Every dog in town just stood up!
 high_revs_3|ch|She's singing! I'm crying! It's beautiful!
@@ -234,16 +244,26 @@ low_fuel_5|c|Fuel is low! I'd offer mine, but it's mostly tea!
 low_fuel_6|k|Fuel's getting low. I am not pushing.
 low_fuel_7|k|We're low on fuel. Next service stop, please. And crisps.
 low_fuel_8|k|The tank's nearly dry. Rallies have been lost this way.
+low_fuel_9|chi|Two gallons left, maybe! I've got more tea than that in my flask!
+low_fuel_10|chm|Eight liters left, maybe! I've got more tea than that in my flask!
+low_fuel_11|ki|About two gallons left, or less. Worth a stop soon.
+low_fuel_12|km|About eight liters left, or less. Worth a stop soon.
 freezing_1|ch|It's near freezing. Could be ice. Be gentle. I'm very fragile.
 freezing_2|ch|It's cold out there. Watch for ice, especially on bridges.
 freezing_3|c|It's freezing out there. Watch for ice. My nose has already gone.
 freezing_4|k|It's near freezing. Could be ice. Be gentle.
 freezing_5|k|Cold out there. Watch for ice, especially on bridges.
+freezing_6|chki|It's under forty degrees out there. Watch for ice. My teeth are chattering.
+freezing_7|chkm|It's three degrees or less out there. Watch for ice. My teeth are chattering.
 hot_day_1|ch|It's roasting outside! I'm eighty percent soup in this suit!
 hot_day_2|ch|It's so hot out there! My ice cream lasted four seconds!
 hot_day_3|c|It's so hot, the seat and I have become one!
 hot_day_4|k|It's roasting outside. I'm melting into this seat.
 hot_day_5|k|Hot day. Keep some water in the car, for me.
+hot_day_6|chi|Ninety-five degrees or more out there! I'm poaching in my own helmet!
+hot_day_7|chm|Thirty-five degrees or more out there! I'm poaching in my own helmet!
+hot_day_8|ki|Ninety-five degrees or more outside. I'd like a window seat in a fridge.
+hot_day_9|km|Thirty-five degrees or more outside. I'd like a window seat in a fridge.
 long_drive_1|ch|That's another hour! My bladder has filed a complaint! Fancy a break?
 long_drive_2|ch|Another hour done! I can't feel my legs! Let's stop soon!
 long_drive_3|c|Another hour! I've run out of songs, snacks and secrets! Break time?

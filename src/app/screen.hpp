@@ -31,6 +31,7 @@ struct Shown {
   const Car* car;
   uint64_t now;
   Said said;
+  Units units;                 // the owner's setting
   Talk talk;                   // the owner's setting
   Cue checked;                 // the last line this screen said
   Spoken spoken;               // and how it went
