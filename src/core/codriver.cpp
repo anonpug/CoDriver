@@ -76,7 +76,7 @@ Talk talk_from(const char* setting) {
 }
 
 Codriver::Codriver()
-    : talk_(kTalkNormal), hour_(-1), greeting_(kCueCount), past_count_(0), last_at_(0), said_at_(0), parked_(true),
+    : talk_(kTalkNormal), chatter_(false), hour_(-1), greeting_(kCueCount), past_count_(0), last_at_(0), said_at_(0), parked_(true),
       said_(false), quiet_(false), mute_until_(0), held_(kCueCount), closing_(kCueCount), held_until_(0), still_since_(0), rolling_since_(0),
       still_(false), rolling_(false),
       braking_(false), brake_seen_(false), turning_(false), turn_peak_(0), turn_since_(0),
@@ -108,7 +108,8 @@ Cue Codriver::sample(const Reading* readings, uint64_t now, bool busy) {
   // A moment that finds no room is not said later: it would be about a corner
   // long gone. A drive's first and last words wait a little, a condition longer.
   const Cue at_once = moment(readings, now);
-  const Cue lasting = condition(readings, now);
+  Cue lasting = condition(readings, now);
+  if (idle(readings, now) && (lasting == kCueCount || too_soon(lasting, now))) lasting = kChatter;
   if (now > held_until_) held_ = closing_ = kCueCount;
   if (busy || !has_room(now)) return kCueCount;
   const uint64_t gap = talk_ == kTalkOften ? 8000 : talk_ == kTalkRarely ? 90000 : 25000;
@@ -354,6 +355,13 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   if (lock && !too_soon(kFullLock, now)) return kFullLock;
   if (mode) return kMode;
   return kCueCount;
+}
+
+/* On the move, out of the corners, and nothing said for minutes. */
+bool Codriver::idle(const Reading* r, uint64_t now) const {
+  if (!chatter_ || parked_ || turning_ || !r[kSpeed].known || r[kSpeed].raw < kDriving) return false;
+  const uint64_t quiet = (talk_ == kTalkOften ? 2 : talk_ == kTalkRarely ? 10 : 4) * kMinute;
+  return driving_ms_ >= quiet && (!said_ || now - said_at_ >= quiet);
 }
 
 Cue Codriver::condition(const Reading* r, uint64_t now) {

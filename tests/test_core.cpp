@@ -992,28 +992,63 @@ static void moods() {
         if (strstr(cue.lines[i].words, names[u])) CHECK(cue.lines[i].moods & (kImperialOnly | kMetricOnly));
     }
     CHECK(in_units[0] == in_units[1]);
-    for (int k = 0; k < 6; ++k) {
-      const Mood mood = all[k / 2];
+    // 18+ lines are for every mood, each cue has some, and only chatter has no others.
+    CHECK(has_lines(cue, true) && has_lines(cue, false) == (c != kChatter));
+    for (int k = 0; k < 12; ++k) {
+      const bool adult = k >= 6;
+      if (!has_lines(cue, adult)) {
+        CHECK(pick_line(cue, all[k / 2 % 3], kImperial, adult, 0, 7) == cue.count);
+        continue;
+      }
+      const unsigned group = adult ? kAdult : 0;
+      const Mood mood = all[k / 2 % 3];
       const Units units = k % 2 ? kMetric : kImperial;
       const unsigned other = k % 2 ? kImperialOnly : kMetricOnly;
       size_t usual = 0, rare = 0, last = 0;
       for (size_t i = 0; i < cue.count; ++i)
-        if ((cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
+        if ((cue.lines[i].moods & kAdult) == group && (cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
       if (c != kRadioCheck && c != kBackground) CHECK(usual);
       std::string heard(cue.count, '.');
       for (size_t turn = 0; turn < usual; ++turn) {
-        last = pick_line(cue, mood, units, last, 1) + 1;
+        last = pick_line(cue, mood, units, adult, last, 1) + 1;
         CHECK(last <= cue.count && heard[last - 1] == '.' && (cue.lines[last - 1].moods & mood) &&
               !(cue.lines[last - 1].moods & (kRare | other)));
         heard[last - 1] = 'x';
       }
-      if (rare) CHECK(cue.lines[pick_line(cue, mood, units, last, 10)].moods & kRare);
+      if (rare) CHECK(cue.lines[pick_line(cue, mood, units, adult, last, 10)].moods & kRare);
       for (uint32_t chance = 0; chance < 500; ++chance) {
-        const size_t pick = pick_line(cue, mood, units, 0, chance);
-        CHECK(pick < cue.count && !(cue.lines[pick].moods & other));
+        const size_t pick = pick_line(cue, mood, units, adult, 0, chance);
+        CHECK(pick < cue.count && !(cue.lines[pick].moods & other) && (cue.lines[pick].moods & kAdult) == group);
       }
     }
   }
+}
+
+/* With the 18+ lines he also talks when nothing is going on, and only then. */
+static void chatter() {
+  for (int talk = kTalkOff; talk <= kTalkOften; ++talk)
+    for (int on = 0; on < 2; ++on) {
+      Drive d;
+      d.codriver.set_chatter(on);
+      d.rolling();
+      d.codriver.set_talk(static_cast<Talk>(talk));
+      for (int i = 0; i < 40 * 6; ++i) {  // forty minutes in town, now and then a gentle change
+        d.to(i % 2 ? 45 : 58, 5);
+        d.run(5);
+      }
+      const bool may = on && talk >= kTalkRarely;
+      CHECK(may ? d.said[kChatter] >= 2 && d.said[kChatter] <= 20 : d.said[kChatter] == 0);
+      const int before = d.said[kChatter];
+      d.to(0, 8);  // standing: other lines are for that
+      d.run(1200);
+      CHECK(d.said[kChatter] == before);
+    }
+  Drive d;  // quiet until Park
+  d.codriver.set_chatter(true);
+  d.rolling();
+  d.codriver.set_quiet(true);
+  d.run(1800);
+  CHECK(d.said[kChatter] == 0);
 }
 
 /* Hours of values that make no sense: no crash, and never two remarks at once. */
@@ -1022,6 +1057,7 @@ static void nonsense() {
   for (int round = 0; round < 40; ++round) {
     Codriver driver;
     driver.set_talk(kTalkOften);
+    driver.set_chatter(round % 2);
     Reading r[kReadingCount];
     memset(r, 0, sizeof(r));
     unsigned long long now = 1, last = 0;
@@ -1214,6 +1250,7 @@ int main() {
   reports();
   memories();
   moods();
+  chatter();
   nonsense();
   garbage();
   voices();

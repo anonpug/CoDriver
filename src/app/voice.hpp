@@ -14,7 +14,7 @@ namespace crew {
 enum { kVoiceRate = 16000 };  // mono
 /* The setting "mood"; a line is for one or more of them. */
 enum Mood { kCheeky = 1, kHyped = 2, kCalm = 4 };
-enum { kRare = 8, kImperialOnly = 16, kMetricOnly = 32 };  // now and then; with a number in these units
+enum { kRare = 8, kImperialOnly = 16, kMetricOnly = 32, kAdult = 64 };  // now and then; with a number in these units; 18+
 Mood mood_from(const char* setting);
 
 struct VoiceLine {
@@ -30,8 +30,10 @@ struct VoiceCue {
 VoiceCue voice(Cue cue);
 /* Which of `cue`'s lines comes next: those for `mood` and `units` in turn after `last`
  * (from 1; 0: any, or each drive would begin the same), one time in ten a rare
- * one. `chance`: any number. */
-size_t pick_line(const VoiceCue& cue, Mood mood, Units units, size_t last, uint32_t chance);
+ * one. `chance`: any number. Only among the 18+ lines or only among the others;
+ * cue.count when there is none of those. */
+size_t pick_line(const VoiceCue& cue, Mood mood, Units units, bool adult, size_t last, uint32_t chance);
+bool has_lines(const VoiceCue& cue, bool adult);
 
 enum { kVoiceBlock = 256 };
 /* The last pause that ends before sample `before`: where to begin again. 0: the start. */

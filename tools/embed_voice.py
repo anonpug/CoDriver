@@ -33,9 +33,9 @@ def main():
         if not line or line.startswith("#"):
             continue
         name, moods, words = line.split("|")
-        if not moods or set(moods) - set("chkrim") or not set(moods) & set("chk") or set("im") <= set(moods):
+        if not moods or set(moods) - set("chkrimx") or not set(moods) & set("chk") or set("im") <= set(moods):
             sys.exit(f"{lines}: {line}")
-        bits = sum({"c": 1, "h": 2, "k": 4, "r": 8, "i": 16, "m": 32}[m] for m in set(moods))
+        bits = sum({"c": 1, "h": 2, "k": 4, "r": 8, "i": 16, "m": 32, "x": 64}[m] for m in set(moods))
         cue, number = re.fullmatch(r"([a-z_]+)_(\d+)", name).groups()
         cues.setdefault(cue, [])
         if int(number) != len(cues[cue]) + 1 or '"' in words or "\\" in words:

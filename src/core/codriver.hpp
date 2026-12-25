@@ -25,6 +25,8 @@ class Codriver {
  public:
   Codriver();
   void set_talk(Talk talk) { talk_ = talk; }
+  /* Whether he says something when nothing has been worth a word for minutes. */
+  void set_chatter(bool on) { chatter_ = on; }
   /* The hour of the day for the first words of a drive, -1: not known; and
    * the words that the day or earlier drives give, kCueCount: none. */
   void set_start(int hour, Cue greeting) {
@@ -79,6 +81,7 @@ class Codriver {
    * while. */
   Cue moment(const Reading* readings, uint64_t now);
   Cue condition(const Reading* readings, uint64_t now);
+  bool idle(const Reading* readings, uint64_t now) const;
   void start_anew(bool new_drive);
   void start_drive();
   void note_extremes(const Reading* readings);
@@ -132,6 +135,7 @@ class Codriver {
   };
 
   Talk talk_;
+  bool chatter_;
   int hour_;
   Cue greeting_;
   uint64_t said_last_[kCueCount];  // 0: not yet

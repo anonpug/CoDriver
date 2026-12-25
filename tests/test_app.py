@@ -115,11 +115,11 @@ class CheckLaunchTest(unittest.TestCase):
                 os.close(lease_fd)
 
 
-def words(cue, mood="", without="-"):
-    """A pattern for any of a cue's lines, or of those with one mark and without another."""
+def words(cue, mood="", without="x"):
+    """A pattern for any of a cue's lines, or of those with one mark and without others: 18+ ones only when asked for."""
     lines = (line.split("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines() if "|" in line and line[0] != "#")
     return '"(' + "|".join(re.escape(text) for name, moods, text in lines
-                           if re.fullmatch(cue + r"_\d+", name) and mood in moods and without not in moods) + ')"'
+                           if re.fullmatch(cue + r"_\d+", name) and mood in moods and not set(without) & set(moods)) + ')"'
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
@@ -309,7 +309,7 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         time.sleep(12)  # cold for 10 s
         self.temperatures(90, 84)
-        service.wait(f"Mixed with music: {words('oil_warm', without='m')}", 15)
+        service.wait(f"Mixed with music: {words('oil_warm', without='mx')}", 15)
         self.assertGreater(self.loudest(), 8000)
         self.temperatures(95, 95)
         time.sleep(3)
@@ -328,8 +328,22 @@ class LaunchTest(unittest.TestCase):
                                "NBT_SETTING_UNITS": "metric"}, r"ready, service")
         time.sleep(1)
         self.temperatures(90, 135)
-        service.wait(f"Mixed with music: {words('oil_hot', without='i')}", 20)
+        service.wait(f"Mixed with music: {words('oil_hot', without='ix')}", 20)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_18_plus_lines_only_when_asked_for(self):
+        """Off by default; with them on they take the place of the others."""
+        self.mixer()
+        self.temperatures(90, 135)
+        for setting, pattern in ((None, words("oil_hot")), ("off", words("oil_hot")), ("on", words("oil_hot", "x", "-"))):
+            env = {"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data"}
+            if setting:
+                env["NBT_SETTING_ADULT"] = setting
+            service = self.launch(env, r"ready, service")
+            time.sleep(1)
+            self.temperatures(90, 136)
+            service.wait(f"Mixed with music: {pattern}", 25)
+            self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     def test_the_background_talks_about_the_driving(self):
         self.mixer()

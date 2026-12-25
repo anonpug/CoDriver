@@ -1,6 +1,7 @@
 # What the co-driver says: <cue>_<number>|<moods>|<words>. The moods (the setting
 # "mood") a line is for: c cheeky, h hyped, k calm; r: rare, one time in ten; i or m:
-# only with imperial or metric units, for a line with a number in them. The
+# only with imperial or metric units, for a line with a number in them; x: 18+, with
+# the setting "18+ lines" on instead of the cue's others, and never without. The
 # lines of a cue and mood take turns. The cues are src/core/cue.hpp's.
 # No line urges on, or claims to know the road ahead.
 # After a change: tools/make_voice.sh.
@@ -559,3 +560,309 @@ long_finish_3|c|We made it! What year is it? Who's president?
 long_finish_4|h|What an epic! What a journey! They'll sing songs about this one!
 long_finish_5|k|What a stage. I can't feel my backside.
 long_finish_6|k|End of a long one. Well driven. Go and stretch your legs.
+
+# 18+, for every mood. "chatter" is for when nothing is going on, and only here.
+start_31|chkx|Belts on, phone down, dick in your pants. Let's go!
+start_32|chkx|Right, you lovely bastard. Try not to kill us before the coffee kicks in.
+start_33|chkx|Another day, another chance to be the asshole in the BMW. Off we go!
+start_34|chkx|If we get pulled over, I was never fucking here.
+start_35|chkx|You, me and a German. Best threesome I've ever had.
+start_36|chkx|I've seen you park, and I still got in. That's either love or a fucking head injury.
+start_37|chkx|The car's hot, the seat's warm, and you're a six at best. Let's roll!
+start_38|chkx|Let's go! And if you see an Audi, don't make eye contact. They can smell fear.
+morning_start_12|chkx|Morning! I'm running on two hours' sleep and pure fucking spite.
+morning_start_13|chkx|Good morning, sunshine! You look like shit! The car looks great, though!
+morning_start_14|chkx|It's too early for this. I was having a really filthy dream about a gearbox.
+night_start_11|chkx|Night drive. Nothing good happens after dark, except tacos and bad fucking decisions.
+night_start_12|chkx|It's dark as shit out here. If you see a deer, brake. If you see my ex, also brake. Damn it.
+night_start_13|chkx|It's late. The only people out are cops, drunks and us two idiots.
+back_soon_6|chkx|Back already? Don't worry, mate. It happens to a lot of guys.
+back_soon_7|chkx|You're back! Did you forget your wallet, or just your fucking dignity?
+long_time_6|chkx|Days! You left me in the dark for days! Not even a fucking text!
+long_time_7|chkx|Oh, look who's back. You've been driving something else, haven't you? I can smell it on you.
+busy_day_5|chkx|Again? Fuck me, do you not have a home?
+busy_day_6|chkx|Out again! Is this a BMW or a fucking taxi?
+monday_5|chkx|Monday. Fuck Monday. That's it. That's the whole note.
+monday_6|chkx|It's Monday! Let's go and pretend to give a shit!
+friday_6|chkx|It's Friday! Nobody gives a shit about anything until Monday!
+friday_7|chkx|Friday! From here on, pants are optional! Seat belts are fucking not!
+christmas_5|chkx|Merry Christmas! I got you fuck all! But I wrapped it beautifully!
+new_year_4|chkx|Happy New Year! New year, same dickhead behind the wheel! Love you!
+valentines_4|chkx|Happy Valentine's! I got you lube! It's for the engine! Mostly!
+halloween_4|chkx|Happy Halloween! The scariest thing I've seen all year is your fucking repair bill!
+independence_3|chkx|Happy Fourth of July! Blow some shit up, and keep all ten fingers!
+thanksgiving_3|chkx|Happy Thanksgiving! The turkey's stuffed, I'm stuffed, and with luck you're next!
+oil_warm_13|chkx|Oil's warm. That's called foreplay, and you finally fucking learned it.
+oil_warm_14|chkx|She's warm, she's wet and she's ready. The engine! Jesus, grow up!
+oil_warm_15|chkx|Oil's up to temperature. Look at you, not being a dumbass.
+oil_warm_16|chkx|Oil's warm! Which is more than I can say for my balls in this seat!
+oil_cold_8|chkx|The oil's still cold, dumbass! Ease off!
+oil_cold_9|chkx|Cold oil and big revs? Are you fucking stupid, or just rich?
+oil_cold_10|chkx|What the fuck are you doing? That oil's colder than my ex!
+oil_cold_11|chkx|Cold oil! You're basically kicking the engine in the nuts!
+oil_cold_12|chkx|Lovely. Cold oil, heavy foot. Your mechanic just got an erection.
+oil_cold_13|chkx|Let her warm up first, you animal! You don't just ram it in cold!
+oil_cold_14|chkx|The oil's cold, genius! Do you just fucking hate money?
+engine_hot_4|chkx|No joke. The engine is way too fucking hot. Ease off and check your gauges.
+oil_hot_6|chkx|No joke. The oil is really fucking hot. Ease off and let it cool down.
+high_revs_13|chkx|Oh, fuck yes! I think that noise just got me pregnant!
+high_revs_14|chkx|Listen to that! I need a cigarette and a fucking towel!
+high_revs_15|chkx|Holy shit, that sound! My nipples could cut glass!
+high_revs_16|chkx|That noise is better than sex. It even lasted longer than you do.
+high_revs_17|chkx|Somewhere, a Tesla driver just made that noise with his mouth. Poor bastard.
+high_revs_18|chkx|Everyone on this street now thinks you're a dickhead. Worth it.
+launch_25|chkx|Holy shit! My balls are still back at the lights!
+launch_26|chkx|Fuck me sideways! Warn a man!
+launch_27|chkx|What the fuck was that? Do I still have a spine?
+launch_28|chkx|Holy fuck! I think I just shat out a kidney!
+launch_29|chkx|That launch pulled my foreskin back! And I'm circumcised!
+launch_30|chkx|And that is why nobody has a fucking poster of a Prius!
+launch_31|chkx|Nought to holy shit in about three seconds!
+launch_32|chkx|Easy, tiger! That light turned green, it didn't insult your mother!
+push_15|chkx|Whoa! Where's the fire, fuckface?
+push_16|chkx|Oh, shit! Hello! Buy me dinner first!
+push_17|chkx|What the fuck? Did somebody in an Audi look at you?
+push_18|chkx|Did you floor it, or did my ass just fall through the seat?
+push_19|chkx|Steady on, big dick! We've got nothing to prove!
+push_20|chkx|Hear that? That's your insurance company shitting itself.
+brake_22|chkx|What the fuck was that?
+brake_23|chkx|Fuck! I just kissed the windscreen! With tongue!
+brake_24|chkx|Holy shit, the brakes work! My bladder doesn't!
+brake_25|chkx|That stop put my seat belt where only my doctor's been!
+brake_26|chkx|You absolute dickhead! I had hot coffee in my lap!
+brake_27|chkx|Shit! Shit! Shit! Oh. We're fine. I knew we'd be fine.
+brake_28|chkx|Big stop! My ass just ate the seat cushion!
+brake_29|chkx|I've pooped a little. Not a lot. But enough to mention.
+brake_30|chkx|Jesus fuck! Were you looking at the road, or at your own reflection?
+many_stops_9|chkx|Three big stops! Pick a fucking pedal!
+many_stops_10|chkx|Leave a gap, you maniac! It's a road, not a fucking conga line!
+many_stops_11|chkx|Three big stops! How far up that guy's ass are you? Is it warm in there?
+many_stops_12|chkx|Stop, go, stop! I've had drunk sex with better rhythm than this!
+corner_27|chkx|Oh, that corner was filthy! I feel like I should pay somebody!
+corner_28|chkx|Fuck, that was smooth! Are you single?
+corner_29|chkx|Smooth, tight, and you didn't finish too early! Lovely corner!
+corner_30|chkx|An Audi would be upside down in a hedge by now! The smug bastard!
+corner_31|chkx|Beautiful! That corner needs a cigarette now!
+corner_32|chkx|Damn, that was sexy! I've got half a chub and no regrets!
+corner_33|chkx|Gorgeous! I bet you didn't indicate, though, you beautiful asshole!
+big_corner_18|chkx|What the fuck was that? Does this road owe you money?
+big_corner_19|chkx|Holy shit, easy! My left nut is now my right nut!
+big_corner_20|chkx|Slow down, dumbass! It's a road, not a fucking video game!
+big_corner_21|chkx|Sweet mother of fuck! I just saw God! He drives a Volvo!
+big_corner_22|chkx|Nope! Nope! Fuck that! My asshole just grabbed the seat!
+big_corner_23|chkx|If you bend this BMW, I'm telling everyone you've got a tiny dick!
+twisty_12|chkx|So many bends! It's like driving up a fucking pig's dick!
+twisty_13|chkx|Left, right, left, right! I'm going to throw up on your nice fucking leather!
+twisty_14|chkx|This road's got more filthy curves than my browser history!
+twisty_15|chkx|What a road! I'm hard, I'm carsick, and I don't know how to feel!
+full_lock_8|chkx|Wrong way, was it? Own it, dumbass.
+full_lock_9|chkx|Round we go! Lost as fuck, but with style!
+full_lock_10|chkx|That's it, turn around. God forbid a man asks for fucking directions.
+reverse_13|chkx|Backing up! Careful! These bumpers cost more than my fucking kidneys!
+reverse_14|chkx|Nice and slow. Ease it in the back, and watch the sides. That's what I said to her.
+reverse_15|chkx|You've got a camera, you cocky bastard! Use it!
+reverse_16|chkx|Going in the back way? No warning? Not even a candle?
+shuffle_10|chkx|In, out, in, out. Are we parking, or are you just lonely?
+shuffle_11|chkx|Third go! It's a parking space, not a fucking escape room!
+shuffle_12|chkx|It'll fit! That's what I always say! And I'm always fucking wrong!
+shuffle_13|chkx|Just take both spaces. Be the asshole they already think you are.
+mode_13|chkx|You pressed a button! Did it make your dick bigger? No? Press it again!
+mode_14|chkx|New mode! Same dumbass driver!
+mode_15|chkx|Ooh, what does that one do? If it's a massage, I want it on my ass!
+short_hop_9|chkx|That's it? I put my helmet on for fucking that?
+short_hop_10|chkx|Over already? My wife says exactly the same fucking thing!
+report_two_5|chkx|Two out of ten! What the fuck was that? I want a lawyer and clean pants!
+report_two_6|chkx|Two out of ten! I've been in fights that were more relaxing, for fuck's sake!
+report_three_6|chkx|Three out of ten! I've had colonoscopies that were gentler!
+report_four_5|chkx|Four out of ten! Shit, but with confidence! I respect that!
+report_five_5|chkx|Five out of ten! Perfectly fucking average! Just like your dick!
+report_six_8|chkx|Six out of ten! Not bad! I only shat myself the once!
+report_seven_7|chkx|Seven out of ten! I'd ride you again! Professionally!
+report_eight_9|chkx|Eight out of ten! Damn! Who taught you to be this fucking gentle?
+report_nine_9|chkx|Nine out of ten! Smooth as a freshly waxed ass!
+report_ten_8|chkx|Ten out of fucking ten! I'd have your babies, and I'm a recording!
+smoother_5|chkx|Smoother than usual! Did you get laid?
+rougher_5|chkx|Rougher than usual! Who the fuck pissed in your cornflakes?
+softer_brakes_4|chkx|Softer on the brakes! You do listen, you sexy bastard!
+harder_brakes_4|chkx|More big stops than usual! Get your head out of your ass and look further ahead!
+longest_yet_3|chkx|Our longest one yet! My ass is now the exact shape of this seat!
+tenth_drive_2|chkx|Ten drives together! We're basically married! Same amount of sex, too!
+fiftieth_drive_3|chkx|Fifty drives! I've seen shit in this car I'll take to my grave!
+hundredth_drive_2|chkx|A hundred drives! And you still haven't bought me a fucking drink!
+finish_26|chkx|We made it! Nobody died! That's a fucking win!
+finish_27|chkx|Parked! Now check you're between the lines, asshole!
+finish_28|chkx|Now walk away, and look back at her. You know you fucking will.
+finish_29|chkx|Done! I need a piss, a pint and a priest!
+long_finish_7|chkx|We're here! My ass went numb an hour ago! It's not coming back!
+long_finish_8|chkx|Finally! I've had relationships shorter than that fucking drive!
+low_fuel_15|chkx|Fuel's low, dumbass! I'm not pushing this thing!
+low_fuel_16|chkx|Fuel's low! She's thirstier than you are at two in the morning!
+low_fuel_17|chkx|Nearly empty! And buy the good stuff! She doesn't swallow cheap shit!
+refuel_9|chkx|Full tank! Empty wallet! Welcome to BMW, bitch!
+refuel_10|chkx|She's full and you're broke! Healthiest relationship you've ever had!
+refuel_11|chkx|How much was that? Holy shit! Did it come with a blowjob?
+freezing_9|chkx|It's cold as fuck out there. Watch for ice. Nobody wants to see you be a hero.
+hot_day_11|chkx|It's hotter than the devil's asshole out there!
+hot_day_12|chkx|It's so fucking hot, my balls have filed for separation!
+long_drive_10|chkx|That's another hour! I need a piss, you need a piss! Let's stop!
+long_drive_11|chkx|Another hour! My ass has flatlined! Take a fucking break!
+midnight_4|chkx|It's midnight! If you're tired, stop! If you're horny, also stop!
+midnight_5|chkx|Midnight! Only ghosts and idiots are out, and I'm not a fucking ghost!
+traffic_17|chkx|Fucking traffic! I could have walked! And I haven't got legs!
+traffic_18|chkx|Look at all these dickheads! Where are they going? Fuck off home!
+traffic_19|chkx|All this horsepower, and we're getting smoked by a fucking cyclist!
+traffic_20|chkx|Let somebody in. Go on. Fuck up everyone's idea of a BMW driver.
+traffic_21|chkx|Stop. Go. Stop. Go. This is the worst handjob I've ever had.
+traffic_22|chkx|We're all stuck here because some asshole up front looked at a bird.
+crawl_8|chkx|I've seen glaciers with more fucking urgency!
+crawl_9|chkx|We're crawling! Are you lost, or selling drugs?
+crawl_10|chkx|Looking for a space? Not next to the minivan! That thing's full of sticky little bastards!
+waiting_16|chkx|Come on, you red bastard! Change!
+waiting_17|chkx|Still red! I've had shorter fucking marriages!
+waiting_18|chkx|Don't look now, but the guy next to us is picking his nose. Oh, he's eating it! Fuck!
+waiting_19|chkx|This red light has lasted longer than you ever fucking have!
+waiting_20|chkx|If the guy next to us revs, ignore him. His dick is tiny, and he knows it.
+waiting_21|chkx|Still red. I'd play with myself, but these windows aren't tinted enough.
+cruise_15|chkx|Dead straight, and fuck all happening. This is how men end up starting podcasts.
+cruise_16|chkx|I've had a wank and a nap, and we're still on the same fucking road.
+cruise_17|chkx|Nothing but straight road! I'd kill for a corner! Or a blowjob! I'm not fussy!
+cruise_18|chkx|Use the indicator. Just once. Freak everyone the fuck out.
+smooth_19|chkx|Five minutes without scaring the shit out of me. That's a new record.
+smooth_20|chkx|Smooth as fuck. Are you on drugs, or am I?
+smooth_21|chkx|This is so smooth, my asshole has finally unclenched.
+smooth_22|chkx|So gentle! So patient! Where the fuck is this guy in the bedroom?
+smooth_23|chkx|A polite BMW driver. What the fuck is going on?
+chatter_1|chkx|Difference between a BMW and a hedgehog? On a hedgehog, the pricks are on the outside.
+chatter_2|chkx|Four rings on an Audi. Because one cock ring clearly wasn't enough.
+chatter_3|chkx|Tesla drivers don't have sex. They install an update, and it fails halfway.
+chatter_4|chkx|A Range Rover is just a tow truck's girlfriend.
+chatter_5|chkx|Never stand near a Mustang leaving a car meet. That's just fucking science.
+chatter_6|chkx|Somewhere out there, a man is vaping in a Subaru and calling it a fucking personality.
+chatter_7|chkx|A Jeep is just a friendly wave and a fucking oil leak.
+chatter_8|chkx|In a Mercedes, the seat massages your ass. In a BMW, the bill fucks it.
+chatter_9|chkx|BMW. Break My Wallet. And then it doesn't even fucking call.
+chatter_10|chkx|You don't own a BMW. You're putting your mechanic's kids through fucking college.
+chatter_11|chkx|They wanted a subscription for the heated seats. So I pissed myself. Free!
+chatter_12|chkx|My last driver had a Prius. I didn't get a single erection in four years.
+chatter_13|chkx|Do you think the indicator stalk knows it's still a virgin?
+chatter_14|chkx|An exhaust has never made anybody's dick bigger. Yours sounds lovely, though.
+chatter_15|chkx|Those kidney grilles keep getting bigger. Somebody in Munich has a tiny, tiny dick.
+chatter_16|chkx|Whatever this car cost you, tell your wife half. That's fucking marriage.
+chatter_17|chkx|I spy, with my little eye, something beginning with D. It's you. You're the dickhead.
+chatter_18|chkx|I'd love to hold your hand, but it should be on the fucking wheel.
+chatter_19|chkx|If you fart in here with the windows up, that's a war crime, you animal.
+chatter_20|chkx|Too quiet. Say something. Actually, don't. I'm a recording. I can't hear shit.
+chatter_21|chkx|A lifted truck is just a short guy with a huge fucking payment plan.
+chatter_22|chkx|My therapist says I swear too much. My therapist can suck my dick.
+chatter_23|chkx|I've got no arms, no legs and no dick, and I'm still happier than a Nissan driver.
+chatter_24|chkx|A Corvette is just Viagra with a fucking boot.
+chatter_25|chkx|Electric cars are like vibrators. Quiet, quick, and you panic when the battery's low.
+chatter_26|chkx|Volvo drivers fuck with the lights on, the doors locked and a safety vest.
+chatter_27|chkx|A Porsche driver will tell you it's a Porsche before he tells you his fucking name.
+chatter_28|chkx|A loud Honda Civic sounds like a bee getting fucked in a bean can.
+chatter_29|chkx|When two lanes merge, it's a zip. You've undone one before, you dirty bastard. Take turns.
+chatter_30|chkx|If you see an Altima with no front bumper, stay the fuck away. It's got nothing to lose.
+chatter_31|chkx|Minis are made by BMW too. We don't talk about it. It was a drunk fucking night in Oxford.
+chatter_32|chkx|Everyone thinks BMW drivers are assholes. Which is unfair. Some of us are pricks.
+radio_check_3|chkx|Radio check! If you can hear me, congratulations, you're stuck with this asshole!
+background_3|chkx|Still here! Did you really think a fucking map would shut me up?
+start_39|chkx|Belts tight! Helmet on! I've said goodbye to my family! They said good fucking riddance!
+start_40|chkx|You do the pedals, I'll do the screaming! That's also how my marriage worked!
+start_41|chkx|I've packed snacks, spanners and a spare pair of pants, because I've met you.
+start_42|chkx|Welcome aboard! It's a BMW, so everyone already hates us! Let's give them a wave!
+start_43|chkx|I got this job by sleeping with the boss! Turns out he wasn't even the fucking boss!
+start_44|chkx|I read the whole iDrive menu last night. That's how I know I'm not getting laid.
+start_45|chkx|Quick question! Which one of us is sober? You? Fucking brilliant! Off we go!
+morning_start_15|chkx|Good morning! Four coffees in! I can hear colours, and I need a shit!
+morning_start_16|chkx|Good morning! Turn on the heated seat! My ass is still asleep!
+night_start_14|chkx|Night stage! I'm not scared! You're scared! What the fuck was that noise?
+night_start_15|chkx|Angel eyes on! It's the only angelic thing about this fucking car!
+back_soon_8|chkx|Again? I'd only just got my pants off!
+back_soon_9|chkx|Oh, it's you! You just wanted to sit in the BMW again, you tart!
+long_time_8|chkx|I thought you'd sold me! To an Audi driver! I nearly fucking cried!
+busy_day_7|chkx|Again? My ass hasn't even un-numbed from the last one!
+monday_7|chkx|Monday! One coffee, four regrets, and not a single fuck to give!
+friday_8|chkx|It's Friday! Let's take the BMW somewhere slutty!
+christmas_6|chkx|Ho, ho, holy shit, it's Christmas! Santa's emptied his sack! Good for him!
+new_year_5|chkx|Happy New Year! My resolution is to swear less! Fuck! Tomorrow, then!
+valentines_5|chkx|Happy Valentine's! If she's in the back seat, just turn me off first!
+halloween_5|chkx|Happy Halloween! I came as a BMW driver! I got punched twice!
+thanksgiving_4|chkx|Happy Thanksgiving! I'm thankful for seat belts, brakes and big thighs!
+april_fools_3|chkx|I've got bad news! I'm pregnant, and it's yours! April fool! It's the Audi's!
+oil_warm_17|chkx|Oil's warm! Finally! I've had baths and three wives warm up quicker!
+oil_cold_15|chkx|Do you sprint straight out of bed with a hard-on? No! So let the oil warm up!
+high_revs_19|chkx|That's not an engine! That's a Bavarian orgasm!
+high_revs_20|chkx|Every dog in town just stood up! So did something else!
+high_revs_21|chkx|I want that noise at my wedding! And at the fucking divorce!
+launch_33|chkx|My eyebrows are at the lights! My pants are at the lights! What the fuck!
+launch_34|chkx|Hello! I just met my own spine! He's a miserable bastard!
+launch_35|chkx|My stomach will join us in ten minutes! It's fucking furious!
+launch_36|chkx|Munich just called! They'd like their fucking neck back!
+launch_37|chkx|I've gone so far back in this seat, I'm sucking off the parcel shelf!
+push_21|chkx|Oh, hello! Who grabbed your balls?
+push_22|chkx|There go my notes! Straight out the fucking window!
+push_23|chkx|Somewhere in Munich, an engineer just got a semi!
+brake_31|chkx|Holy shit! My eyeballs just touched the windscreen!
+brake_32|chkx|I was braking too! Both feet! There's no fucking pedal here!
+brake_33|chkx|My phone, my sandwich and my last shred of fucking dignity! All on the floor!
+brake_34|chkx|These brakes are German! They came exactly when they said they would!
+brake_35|chkx|Fuck me! The badge nearly carried on without us!
+many_stops_13|chkx|Three big stops! Do the brakes owe you money, or did they fuck your wife?
+corner_34|chkx|Fuck, that was gorgeous! Frame it! Hang it over my bed!
+corner_35|chkx|Who the fuck are you, and where's my usual driver?
+corner_36|chkx|I'd marry that corner! I'd cheat on it with the next one, but I'd marry it!
+corner_37|chkx|Ten out of ten! The hedgehog on the kerb just threw his pants at us!
+corner_38|chkx|Tidy! The car did all the work, and you just lay there! Typical!
+corner_39|chkx|You used the indicator? In a BMW? What the fuck is wrong with you?
+corner_40|chkx|Oh, that was silky! I felt that one in my special place!
+big_corner_24|chkx|My face is stuck to the window! It looks like a cheap fucking peep show!
+big_corner_25|chkx|Easy! That rearranged my organs! The big one's on the left now!
+big_corner_26|chkx|I just saw my whole life! Holy shit, there was a lot of wanking!
+twisty_16|chkx|Left! Right! Left! Right! I've got no fucking idea! I'm just shouting!
+twisty_17|chkx|This car was made for this road! I was made for a sofa and a wank!
+full_lock_11|chkx|Round and round! I'm a dirty sock in a bachelor's washing machine!
+reverse_17|chkx|Backwards in a BMW! At last! They get to see our ass!
+shuffle_14|chkx|One space! One! I know it's a BMW, but fuck me, just the one!
+mode_16|chkx|You pressed a button in a BMW! That'll be nine ninety-nine a fucking month!
+mode_17|chkx|New mode! I felt that! Somewhere fucking personal!
+report_two_7|chkx|Two out of ten! The car wants a lawyer! I want a fucking priest!
+report_three_7|chkx|Three out of ten! My neck is fucked, and it's pressing charges!
+report_four_6|chkx|Four out of ten! My tea's on the ceiling! How the fuck is it on the ceiling?
+report_five_6|chkx|Five out of ten! Half ballet, half bar fight! What the fuck was that?
+report_six_9|chkx|Six out of ten! I've swiped right on worse!
+report_seven_8|chkx|Seven out of ten! I only grabbed the door twice, and myself once!
+report_eight_10|chkx|Eight out of ten! Bloody lovely! I'd let you drive my mum! Home! Drive her home!
+report_nine_10|chkx|Nine out of ten! I'd say ten, but your head's fucking big enough!
+report_ten_9|chkx|Ten out of ten! I'm crying! I'm hard! I'm so fucking proud!
+smoother_6|chkx|Smoother than usual! Who are you trying to get into bed?
+rougher_6|chkx|Rougher than usual! Is everything all right at home, you mad bastard?
+softer_brakes_5|chkx|You've gone easy on the brakes! My face and my balls both thank you!
+harder_brakes_5|chkx|The brakes got absolutely fucked today! Leave a bigger gap next time!
+longest_yet_4|chkx|That's the longest we've ever done it! I need a cigarette!
+short_hop_11|chkx|That was it? I've had longer shits!
+short_hop_12|chkx|You could have fucking walked! But no! His lordship needed the BMW!
+finish_30|chkx|And we're done! Peel me off the seat! Slowly! Oh, that's disgusting!
+finish_31|chkx|Home in one piece! You didn't even kill anyone! I'm so fucking proud!
+finish_32|chkx|That's it! Get out! I need five minutes alone with the gearbox!
+finish_33|chkx|Parked! Now go inside and tell someone about it! They won't give a shit!
+long_finish_9|chkx|What a trip! My ass and this seat are now legally fucking married!
+low_fuel_18|chkx|Fuel's low! It's running on fumes and fucking optimism!
+low_fuel_19|chkx|Fuel's low! I'd offer to pee in it, but she only takes premium!
+refuel_12|chkx|We've got fuel! Did you get me a snack? You selfish bastard!
+freezing_10|chkx|It's near freezing, so watch for ice. My balls have gone back inside.
+hot_day_13|chkx|It's roasting! I'm eighty percent ass sweat!
+long_drive_12|chkx|Another hour! My bladder's about to do something fucking unforgivable! Break time!
+traffic_23|chkx|This isn't a road! It's a car park with fucking feelings!
+traffic_24|chkx|The ultimate sitting machine! All that money to stare at a van's ass!
+traffic_25|chkx|I know this bumper so well now, I should be paying for its fucking dinner!
+crawl_11|chkx|I've just been overtaken by a pigeon! It was walking! It gave me the finger!
+waiting_22|chkx|Is this light fucking broken? I've grown a beard! Everywhere!
+waiting_23|chkx|Still red! Great! More time for people to think we're dickheads!
+waiting_24|chkx|I've made friends with the car next to us! His name's Keith! He's into some weird shit!
+cruise_19|chkx|I've named all the lamp posts. That one was Gary. Gary's a prick.
+cruise_20|chkx|I spy with my little eye, something beginning with F. It's fuck all. Loads of it.
+cruise_21|chkx|I've been playing with your indicator stalk. It got excited. Nobody's ever touched it.
+cruise_22|chkx|I've alphabetised your glovebox. We need to talk about what I fucking found.
+smooth_24|chkx|So smooth, I'm shaving my balls. Do not hit a fucking pothole.
+smooth_25|chkx|You're driving like the salesman's still in the car, and you fancy him.
+smooth_26|chkx|This is so calm I did my taxes. Turns out I'm fucked.

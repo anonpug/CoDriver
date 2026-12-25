@@ -54,8 +54,10 @@ bool note_trip(Codriver& codriver, const CarTime& time, const Link& link, Memory
 Talk take_settings(const nbt::app::Lifecycle& lifecycle, Codriver& codriver, Speaker& speaker) {
   const Talk talk = talk_from(lifecycle.settings().get("talk", "normal"));
   codriver.set_talk(talk);
+  const bool adult = !strcmp(lifecycle.settings().get("adult", "off"), "on");
+  codriver.set_chatter(adult);
   speaker.set_manner(mood_from(lifecycle.settings().get("mood", "cheeky")),
-                     units_from(lifecycle.settings().get("units", "imperial")));
+                     units_from(lifecycle.settings().get("units", "imperial")), adult);
   return talk;
 }
 
