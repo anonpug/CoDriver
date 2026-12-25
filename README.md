@@ -22,6 +22,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 - **A phone page** in NBT Manager's app: the last drive and what he said.
 - **Quiet** silences him for the rest of the drive. Only a very hot engine or oil still gets a warning.
 - **Last drive** shows its smoothness, hardest corner, top revs, time, firm corners and big stops, and how smooth the drives before were.
+- **BACK works as in iDrive:** a press goes back a page, and from the first page it leaves CoDriver. He keeps talking in the background.
 - **Nothing is locked while you drive:** every button and page works. Keep your eyes on the road and leave the reading for when you are parked.
 - **His words** are large on the screen while he talks, beside the oil, engine, fuel and outside temperature.
 - **Talk about my driving**, in the same settings: normal, often, rarely, warnings only, or off. Warnings are cold oil, a hot engine, hot oil, low fuel and ice.
@@ -29,13 +30,13 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 0.0.7, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner has driven with version 0.0.6 in one car.
+This is version 0.0.8, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner drives with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
 
-**Not confirmed yet:** the readings and their units, and how he gets along with your real navigation and phone calls. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
+**Not confirmed yet:** how he gets along with your real navigation and phone calls, and the other readings. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
 
 ## Install
 
-It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.0.7.nbt`. It is not in the NBTFoundry catalog yet.
+It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.0.8.nbt`. It is not in the NBTFoundry catalog yet.
 
 1. While parked, open **More → Downloads** in NBT Manager's phone app, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk.
 2. Open **CoDriver** from **App Manager**, play some music and press **Hear a line**.

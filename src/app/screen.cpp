@@ -140,7 +140,7 @@ void view_home(const Shown& s, size_t focus, View* v) {
       break;
     case kHomeTest: put(v->footer, "The sound, and what the car tells him"); break;
   }
-  put(v->keys, "HOLD BACK: CLOSE");
+  put(v->keys, "BACK: CLOSE");
 }
 
 void view_test(const Shown& s, size_t focus, View* v) {

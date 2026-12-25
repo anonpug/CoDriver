@@ -1,7 +1,13 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Changelog
 
-Before 0.0.7 its name was Crew Chief. The readings and their units have not been confirmed in a car yet.
+Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
+
+## 0.0.8
+
+- A press of BACK leaves CoDriver from its first page, without holding it. On the other pages it goes back one. He finishes his sentence, and in the background he stays.
+- A firm, longer press of BACK (0.4 to 1.4 seconds) was ignored. Now it counts like a short one.
+- iDrive's favorite keys 1 to 8 keep working while CoDriver is on the screen. This needs NBT Manager 0.57.
 
 ## 0.0.7
 

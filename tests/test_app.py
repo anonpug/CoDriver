@@ -28,8 +28,8 @@ MIXER = Path(os.environ.get("NBT_CODRIVER_MIXER", ROOT / "build/tests/host/mixer
 PUSH, BACK = 1 << 0, 1 << 2  # the SDK's nbt/controller_wire.h
 
 
-def controller_state(sequence, keys=0, rotation=0):
-    return struct.pack("<BBBBIIi", 0x43, 1, 1, 0, sequence, keys, rotation)
+def controller_state(sequence, keys=0, rotation=0, connected=1):
+    return struct.pack("<BBBBIIi", 0x43, 1, connected, 0, sequence, keys, rotation)
 
 
 def xvfb():
@@ -199,9 +199,9 @@ class LaunchTest(unittest.TestCase):
         time.sleep(0.1)
         self.move()
 
-    def back(self):
+    def back(self, held=0.1):
         self.move(BACK)
-        time.sleep(0.1)
+        time.sleep(held)
         self.move()
         time.sleep(0.3)
 
@@ -242,6 +242,40 @@ class LaunchTest(unittest.TestCase):
         self.move(BACK)
         app.wait(r"BACK held: closing", 3)
         self.assertEqual(app.stop(None), 0, app.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_back_leaves_from_the_home_page_only(self):
+        """One short press a page, the last one closes the screen; he finishes his sentence and the background stays."""
+        self.mixer()
+        service, app = self.service(), self.screen()
+        self.car_test()
+        self.go(2)
+        self.push()  # "Journal"
+        time.sleep(0.3)
+        self.back()  # to the test in the car
+        self.back()  # home
+        self.assertIsNone(app.proc.poll())
+        self.push()  # home it was, with the cursor where it had been: the test opens again
+        time.sleep(0.3)
+        self.push()  # "Radio check"
+        time.sleep(1.2)
+        self.back(0.8)  # a firm press counts as well, and once
+        self.assertIsNone(app.proc.poll())
+        self.move(BACK)
+        time.sleep(0.6)
+        self.inputs += 1  # the controller's link is lost: nobody let go of the key
+        self.controller.send(controller_state(self.inputs, 0, self.turned, connected=0))
+        time.sleep(0.4)
+        self.assertIsNone(app.proc.poll())
+        self.move()
+        self.back(0.6)
+        app.wait(r"BACK: closing", 3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
+        heard = self.sound.stat().st_size
+        time.sleep(1.5)
+        self.assertGreater(self.sound.stat().st_size, heard)  # still talking
+        self.assertIsNone(service.proc.poll())
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_no_mixer_is_said_so(self):
@@ -581,7 +615,7 @@ class PackageTest(unittest.TestCase):
             lines = subprocess.run([str(verify), "--platform", "qnx6.5-armv7le", str(out), str(public), "codriver",
                                     "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout.splitlines()
             for line in ("app=codriver", "bridge=1.10", "bridge-uses=show,controller",
-                         "bridge-optional=status,live-settings,touch,car-data,service,companion",
+                         "bridge-optional=status,live-settings,touch,car-data,service,companion,number-keys",
                          "bridge-cds=engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,"
                          "engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,"
                          "driving.mode,driving.DSCActive,vehicle.time"):

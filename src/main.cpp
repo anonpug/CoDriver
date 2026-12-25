@@ -31,6 +31,30 @@ const uint64_t kPatienceMs = 20000;  // longer than any line and its answer
 const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
 const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
+/* A firm press of BACK. The SDK's Nav takes a press of up to 0.4 s as BACK and
+ * a hold of 1.4 s as the end, and ignores what lies between. */
+class FirmBack : public nbt::ui::InputObserver {
+ public:
+  explicit FirmBack(nbt::ui::Nav& nav) : nav_(nav), now_(0), since_(0), down_(false) {}
+  void at(uint64_t now) { now_ = now; }  // before Window::poll, with the same time
+  void on_controller(const nbt_controller_wire_state& state, const nbt::controller::Event&) override {
+    const bool down = (state.keys & NBT_CONTROLLER_BACK) != 0;
+    if (down && !down_) since_ = now_;
+    // Longer than NBT Manager's own way out, 2 s: the screen was paused meanwhile.
+    // Without the controller's link all keys are up, and nobody let go of one.
+    if (!down && down_ && state.connected && now_ - since_ >= kTapMs && now_ - since_ < kPausedMs) {
+      nav_.push(nbt::ui::kNavBack);
+    }
+    down_ = down;
+  }
+
+ private:
+  enum { kTapMs = 400, kPausedMs = 2000 };
+  nbt::ui::Nav& nav_;
+  uint64_t now_, since_;
+  bool down_;
+};
+
 /* Whether the background is there: it answers a request. */
 class Background {
  public:
@@ -109,8 +133,14 @@ class Screen {
     if (place != kHomeLayout) focus_[place] = 0;
     page_.focus = focus_[place];
   }
+  /* From the home page BACK leaves the program. What he is saying still plays
+   * to its end: the mixer has the whole line. */
   void back() {
-    if (place_ == kHomeLayout) return;
+    if (place_ == kHomeLayout) {
+      log_info("BACK: closing");
+      lifecycle_.request_stop();
+      return;
+    }
     const Layout from = place_;
     place_ = from == kJournalLayout ? kTestLayout : kHomeLayout;
     page_.focus = focus_[place_];
@@ -258,8 +288,11 @@ void Screen::say_waiting(uint64_t now) {
 }
 
 void Screen::run() {
+  FirmBack firm(window_.nav());
+  window_.observe(&firm);
   while (!lifecycle_.stopping()) {
     const uint64_t now = monotonic_ms();
+    firm.at(now);
     window_.poll(now);
     (void)car_.look(now);
     background_.look(now);
@@ -293,6 +326,7 @@ void Screen::run() {
     draw(now);
     window_.wait(speaker_.busy() || waiting_ != kCueCount ? 50 : said_.now ? 100 : 250);
   }
+  window_.observe(NULL);
 }
 
 int run_screen(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
