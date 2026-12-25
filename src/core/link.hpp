@@ -43,6 +43,9 @@ class Link {
   bool get_turns(size_t* turns, size_t count) const;
   bool put_memory(const Memory& memory) const;
   bool get_memory(Memory* memory) const;
+  /* After get_memory() failed: renames a file that is there to drives.unread,
+   * so that the next drive does not write over it. True when it did. */
+  bool set_aside_drives() const;
   /* Adds a line to this process's journal; a full one keeps its newer half. */
   void note(const char* text) const;
   /* The last lines of both journals, by time, NUL terminated; their length. */

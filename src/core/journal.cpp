@@ -30,6 +30,14 @@ void read_journal(const char* text, Journal* j) {
   }
 }
 
+size_t follow_row(const Journal& before, size_t focus, const Journal& after) {
+  if (!focus || focus >= before.count) return focus;
+  const JournalRow& row = before.rows[focus];
+  for (size_t i = 0; i < after.count; ++i)
+    if (!strcmp(after.rows[i].when, row.when) && !strcmp(after.rows[i].text, row.text)) return i;
+  return focus;
+}
+
 const char* spoken_text(Spoken how) {
   switch (how) {
     case kNotYet: return "Not yet";

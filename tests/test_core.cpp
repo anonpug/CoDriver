@@ -64,6 +64,8 @@ static void oil_warm() {
   CHECK(!warm.sample(oil(40), 50000) && !warm.sample(oil(40), 60000) && warm.sample(oil(83), 61000));
   // Warm after a time nobody saw: not a word.
   CHECK(!warm.sample(oil(20), 70000) && !warm.sample(oil(20), 81000) && !warm.sample(oil(90), 200000));
+  // What waits to be said holds only while the oil is seen to be warm.
+  CHECK(OilWarm::warm(oil(82)) && !OilWarm::warm(oil(81)) && !OilWarm::warm(none));
 }
 
 /* A drive: values go on until set again, looked at five times a second. */
@@ -1105,6 +1107,9 @@ static void link_files() {
   CHECK(!memcmp(&back.drives[29], &memory.drives[29], sizeof(DriveRecord)) && back.drives[0].minutes == 10);
   CHECK(system((std::string("cd ") + dir + " && head -c 700 drives >cut && mv cut drives").c_str()) == 0 && !link.get_memory(&back));
   CHECK(back.count == 30);  // left alone
+  // What cannot be read is set aside, so that the next drive does not write over it.
+  CHECK(link.set_aside_drives() && !link.get_memory(&back) && !link.set_aside_drives());
+  CHECK(system((std::string("test -s ") + dir + "/drives.unread").c_str()) == 0);
   size_t turns[3] = {4, 0, 12}, kept[3] = {9, 9, 9};
   CHECK(!link.get_turns(kept, 3) && !kept[0] && link.put_turns(turns, 3) && link.get_turns(kept, 3));
   CHECK(kept[0] == 4 && kept[1] == 0 && kept[2] == 12);
@@ -1145,6 +1150,16 @@ static void link_files() {
   CHECK(system((std::string("rm -rf ") + dir).c_str()) == 0);
 }
 
+static void journal_cursor() {
+  Journal before, after;
+  read_journal("1798000000 one\n1798000001 two\n1798000002 three\n", &before);
+  read_journal("1798000000 one\n1798000001 two\n1798000002 three\n1798000003 four\n", &after);
+  CHECK(follow_row(before, 0, after) == 0);  // on the newest: stays on the newest
+  CHECK(follow_row(before, 1, after) == 2 && !strcmp(after.rows[2].text, "two"));
+  read_journal("1798000003 four\n", &after);
+  CHECK(follow_row(before, 2, after) == 2);  // its line is gone
+}
+
 int main() {
   readings();
   oil_warm();
@@ -1160,5 +1175,6 @@ int main() {
   garbage();
   voices();
   link_files();
+  journal_cursor();
   puts("core: ok");
 }

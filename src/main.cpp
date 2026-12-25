@@ -62,8 +62,9 @@ class Background {
       : link_(link), asked_(0), started_(0), silent_(false), there_(false), quiet_(false), speak_at_(0), line_(), said_at_(0) {}
   void ask(uint64_t now, Wish wish, uint64_t when) {
     const Pair request = {now, when, static_cast<unsigned>(wish)};
-    if (!link_.put("request", request)) log_info("the request could not be written");
-    if (wish == kWishTalk) speak_at_ = when;
+    const bool written = link_.put("request", request);
+    if (!written) log_info("the request could not be written");
+    if (wish == kWishTalk) speak_at_ = written ? when : 0;
     asked_ = now;
   }
   void look(uint64_t now) {
@@ -205,9 +206,12 @@ void Screen::fill(uint64_t now) {
   if (place_ == kJournalLayout) {
     if (!journal_at_ || now - journal_at_ >= 1000) {
       char text[4096];
+      const bool fresh = !journal_at_;  // just opened: from the newest
       journal_at_ = now;
       (void)link_.tail(text, sizeof(text));
+      const Journal before = journal_;
       read_journal(text, &journal_);
+      if (!fresh) page_.focus = follow_row(before, page_.focus, journal_);
     }
     if (page_.focus >= journal_.count) page_.focus = journal_.count ? journal_.count - 1 : 0;
     slots = journal_.count;

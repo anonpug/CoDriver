@@ -40,9 +40,10 @@ void reading_text(ReadingId id, const Reading& reading, Units units, char* out, 
  * values: nobody saw it warm up then. */
 class OilWarm {
  public:
-  static const unsigned kColdMs = 10000, kUnseenMs = 10000;
+  static const unsigned kColdMs = 10000, kUnseenMs = 10000, kWarm = 82;
   OilWarm() : seen_at_(0), cold_since_(0), cold_(false), armed_(false) {}
   bool sample(const Reading& oil, unsigned long long now);
+  static bool warm(const Reading& oil) { return oil.known && oil.raw >= kWarm; }
 
  private:
   unsigned long long seen_at_, cold_since_;

@@ -379,6 +379,37 @@ class LaunchTest(unittest.TestCase):
         service.wait(f"Mixed with music: {words('back_soon', 'k')}", 10)
         self.until(lambda: "comfortable" in page.read_text(), 8)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+        self.assertIn("text\tHe isn't running\n", page.read_text())  # not "Listening" for ever
+
+    def test_quiet_calls_off_the_test_sentence(self):
+        self.mixer()
+        service = self.service()
+        now = int(time.monotonic() * 1000)
+        (self.data / "request").write_text(f"{now} {now + 3000} 1\n")  # talk in 3 s
+        time.sleep(1)
+        now = int(time.monotonic() * 1000)
+        (self.data / "request").write_text(f"{now} 0 2\n")  # quiet
+        time.sleep(4)
+        self.assertEqual(self.loudest(), 0)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_no_talking_when_the_screen_cannot_be_told(self):
+        """Two processes share one voice: what cannot be announced is not said."""
+        self.mixer()
+        (self.data / "words").mkdir()  # nothing can be written there
+        service = self.service()
+        now = int(time.monotonic() * 1000)
+        (self.data / "request").write_text(f"{now} {now + 500} 1\n")
+        time.sleep(3)
+        self.assertEqual(self.loudest(), 0)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_an_unreadable_history_is_kept(self):
+        (self.data / "drives").write_text("drives9 from a later version\n")
+        service = self.service()
+        self.until(lambda: "drives.unread" in self.journal(), 3)
+        self.assertEqual((self.data / "drives.unread").read_text(), "drives9 from a later version\n")
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     def test_a_drive_that_the_car_slept_after(self):
         """It ended when the car was last awake, not when it woke up."""
@@ -396,13 +427,12 @@ class LaunchTest(unittest.TestCase):
         self.value("driving.gear", '{"gear":3}')
         time.sleep(95)  # awake for 30 s, then asleep for a minute and more
         self.assertFalse((self.data / "drives").exists())
-        self.value("vehicle.time", clock % (12, 23))
-        self.value("driving.speedActual", '{"speedActual":0}')
+        self.value("driving.speedActual", '{"speedActual":0}')  # awake, the clock not heard from yet
         self.until(lambda: (self.data / "drives").exists(), 5)
         self.assertIn(" 29966285 end", (self.data / "drives").read_text())  # 22:05 the evening before
         self.value("driving.gear", '{"gear":5}')
         self.value("driving.speedActual", '{"speedActual":40}')
-        service.wait(f": {words('start')}", 10)  # and not "Back already?"
+        service.wait(f": {words('start')}", 10)  # not "Back already?" by the clock from before the sleep
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     def test_a_sentence_ends_though_the_program_is_paused(self):
