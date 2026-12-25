@@ -3,6 +3,11 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 0.0.11
+
+- New setting "18+ lines", off by default: 304 lines with swearing and sex jokes, in the same voice, in place of the regular ones.
+- With it on he also says something when nothing has been worth a word for a few minutes on the move. With it off nothing changes.
+
 ## 0.0.10
 
 - A history of drives that cannot be read never replaces an earlier one kept aside (`drives.unread`, `drives.unread.2` and so on), and is never written over when it cannot be set aside.

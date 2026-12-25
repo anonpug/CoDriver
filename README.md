@@ -18,6 +18,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
 - **Mood**, in NBT Manager's settings for CoDriver: cheeky, hyped or calm.
+- **18+ lines**, in the same settings and off by default: swearing and sex jokes in place of the regular lines.
 - **Units**, in the same place: °F, gallons and mph, or °C, liters and km/h, on the screen and in what he says.
 - **A phone page** in NBT Manager's app: the last drive and what he said.
 - **Quiet** silences him for the rest of the drive. Only a very hot engine or oil still gets a warning.
@@ -30,13 +31,13 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 0.0.10, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner drives with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
+This is version 0.0.11, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner drives with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
 
 **Not confirmed yet:** how he gets along with your real navigation and phone calls, and the other readings. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
 
 ## Install
 
-It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.0.10.nbt`. It is not in the NBTFoundry catalog yet.
+It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.0.11.nbt`. It is not in the NBTFoundry catalog yet.
 
 1. While parked, open **More → Downloads** in NBT Manager's phone app, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk.
 2. Open **CoDriver** from **App Manager**, play some music and press **Hear a line**.

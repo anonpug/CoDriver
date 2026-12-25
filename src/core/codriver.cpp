@@ -360,7 +360,7 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
 /* On the move, out of the corners, and nothing said for minutes. */
 bool Codriver::idle(const Reading* r, uint64_t now) const {
   if (!chatter_ || parked_ || turning_ || !r[kSpeed].known || r[kSpeed].raw < kDriving) return false;
-  const uint64_t quiet = (talk_ == kTalkOften ? 2 : talk_ == kTalkRarely ? 10 : 4) * kMinute;
+  const uint64_t quiet = (talk_ == kTalkOften ? 2 : talk_ == kTalkRarely ? 7 : 4) * kMinute;
   return driving_ms_ >= quiet && (!said_ || now - said_at_ >= quiet);
 }
 
