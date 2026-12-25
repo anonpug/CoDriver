@@ -334,7 +334,9 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
     const bool quiet = quiet_;
     const Cue last_words = moving_ms_ >= kLongStageMs ? kLongFinish : kFinish;
     end_drive();
-    if (!quiet) {
+    if (!quiet && done_.score < 0) {
+      hold(last_words, now, kHoldMs);  // there is no score to tell
+    } else if (!quiet) {
       hold(static_cast<Cue>(kReportTwo + done_.score - 2), now, kHoldMs);
       closing_ = talk_ == kTalkRarely ? kCueCount : last_words;
     }
@@ -383,6 +385,7 @@ Cue Codriver::condition(const Reading* r, uint64_t now) {
   const bool waits = standing_.look(stands, now, 75000);
   if (!r[kSpeed].known || parked_ || park || driving_ms_ < kMinute) return kCueCount;
   if (low && !fuel_said_) return kLowFuel;
+  if (!wanted(kRefuel)) refuelled_ = false;  // or it would keep the ice warning back
   if (refuelled_) return kRefuel;
   if (r[kOutside].known && !weather_said_) {
     if (r[kOutside].raw <= kFreezingAt) return kFreezing;
@@ -391,9 +394,9 @@ Cue Codriver::condition(const Reading* r, uint64_t now) {
   if (driving_ms_ >= (hours_said_ + 1) * 60 * kMinute) return kLongDrive;
   if (midnight_) return kMidnight;
   if (waits && !waited_) return kWaiting;
-  if (stops_.within(5, now, 6 * kMinute)) return kTraffic;
+  if (stops_.within(5, now, 6 * kMinute) && !too_soon(kTraffic, now)) return kTraffic;
   if (creeps && !too_soon(kCrawl, now)) return kCrawl;
-  if (cruise_ms_ >= 4 * kMinute) return kCruise;
+  if (cruise_ms_ >= 4 * kMinute && !too_soon(kCruise, now)) return kCruise;
   if (smooth_ms_ >= 5 * kMinute) return kSmooth;
   return kCueCount;
 }

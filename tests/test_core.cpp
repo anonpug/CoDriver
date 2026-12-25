@@ -490,6 +490,26 @@ static void little_things() {
     d.run(120);
     CHECK(d.said[kRefuel] == 1);
   }
+  {  // warnings only: a full tank that is not mentioned keeps no ice warning back, and is not brought up later
+    Drive d;
+    d.codriver.set_talk(kTalkWarnings);
+    d.set(kFuel, 20);
+    d.set(kOutside, 10);
+    d.run(2);
+    d.to(60, 12);
+    d.run(60);
+    d.to(0, 9);
+    d.set(kFuel, 50);
+    d.run(5);
+    d.to(60, 12);
+    d.run(60);
+    d.set(kOutside, 1);
+    d.run(60);
+    CHECK(d.said[kFreezing] == 1 && d.total() == 1);
+    d.codriver.set_talk(kTalkNormal);
+    d.run(120);
+    CHECK(!d.said[kRefuel]);
+  }
   {  // midnight on the road
     Drive d;
     d.codriver.set_start(23, kCueCount);
@@ -864,6 +884,17 @@ static void reports() {
     d.codriver.end_drive();
     Codriver::Trip trip;
     CHECK(d.codriver.take_trip(&trip) && !trip.side_known && trip.score == -1);
+  }
+  {  // the same car in Park: the last words, and nothing out of place before them
+    Drive d;
+    d.r[kSide].known = false;
+    d.rolling();
+    d.run(200);
+    const int before = d.total();
+    d.to(0, 8);
+    d.set(kGear, 3);
+    d.run(30);
+    CHECK(d.reports() == 0 && d.said[kFinish] == 1 && d.total() == before + 1);
   }
   for (int late = 0; late < 2; ++late) {  // the memory's words instead of the usual ones, also when told a moment later
     Drive d;

@@ -14,14 +14,14 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## What it does
 
-- **531 lines**, with rare ones, some for holidays, and jokes about BMWs.
+- **835 recorded lines**: 531 regular ones, with rare ones, some for holidays and jokes about BMWs, and 304 for adults (below).
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
 - **Mood**, in NBT Manager's settings for CoDriver: cheeky, hyped or calm.
-- **18+ lines**, in the same settings and off by default: swearing and sex jokes in place of the regular lines.
+- **18+ lines (swearing)**, in the same settings and off by default. Turned on, swearing and sex jokes take the place of the regular lines, and he also tells a joke when nothing has happened for a few minutes on the move (none on "warnings only"). They show on the screen and the phone page too. **Mind who is in the car.**
 - **Units**, in the same place: °F, gallons and mph, or °C, liters and km/h, on the screen and in what he says.
 - **A phone page** in NBT Manager's app: the last drive and what he said.
-- **Quiet** silences him for the rest of the drive. Only a very hot engine or oil still gets a warning.
+- **Quiet** silences him for the rest of the drive, never the next one. Only a very hot engine or oil still gets a warning.
 - **Last drive** shows its smoothness, hardest corner, top revs, time, firm corners and big stops, and how smooth the drives before were.
 - **BACK works as in iDrive:** a press goes back a page, and from the first page it leaves CoDriver. He keeps talking in the background.
 - **Nothing is locked while you drive:** every button and page works. Keep your eyes on the road and leave the reading for when you are parked.
@@ -31,7 +31,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 0.1.0, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner drives with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
+This is version 0.1.0, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and has not been tried in a car itself. Its owner has driven with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
 
 **Not confirmed yet:** how he gets along with your real navigation and phone calls, and the other readings. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
 
@@ -51,7 +51,7 @@ Then:
 
 ## Your data
 
-It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit, and uninstalling CoDriver deletes its log and the drives it remembers (the last 30, in numbers only). Its phone page goes to your own phone, through NBT Manager. The voice is a Scottish computer voice, standing in for a better one.
+It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit, and uninstalling CoDriver deletes its log and the drives it remembers (the last 30, in numbers only). Its phone page goes to your own phone, through NBT Manager. The voice is a computer's, not a real person's ([how it was made](legal/README.md)).
 
 [License: MPL-2.0](LICENSE) · [Notices](legal/README.md) · [Disclaimer](DISCLAIMER.md)
 
