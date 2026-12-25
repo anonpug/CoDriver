@@ -164,6 +164,10 @@ class Screen {
     place_ = from == kJournalLayout ? kTestLayout : kHomeLayout;
     page_.focus = focus_[place_];
   }
+  void set_manner() {
+    speaker_.set_manner(mood_from(lifecycle_.settings().get("mood", "cheeky")), units(),
+                        !strcmp(lifecycle_.settings().get("adult", "off"), "on"));
+  }
   Units units() const { return units_from(lifecycle_.settings().get("units", "imperial")); }
   void choose(size_t slot, uint64_t now);
   void listen(uint64_t now);
@@ -278,6 +282,8 @@ void Screen::choose(size_t slot, uint64_t now) {
       if (!background_.quiet()) waiting_ = kCueCount;  // nor a line still waiting here
       background_.ask(now, background_.quiet() ? kWishNoQuiet : kWishQuiet, 0);
     } else if (slot == kHomeHear) {
+      set_manner();
+      if (!speaker_.can_say(static_cast<Cue>(next_cue_)) && ++next_cue_ == kCueCount) next_cue_ = kStart;
       ask(static_cast<Cue>(next_cue_), now);
     } else if (slot == kHomeDrive) {
       if (has_drive_) go(kDriveLayout);
@@ -301,7 +307,7 @@ void Screen::choose(size_t slot, uint64_t now) {
 
 void Screen::say_waiting(uint64_t now) {
   if (waiting_ == kCueCount) return;
-  speaker_.set_manner(mood_from(lifecycle_.settings().get("mood", "cheeky")), units());
+  set_manner();
   if (speaker_.say(waiting_, now)) {
     // Round the cues, so that every line is heard in the end.
     if (waiting_ != kRadioCheck && ++next_cue_ == kCueCount) next_cue_ = kStart;

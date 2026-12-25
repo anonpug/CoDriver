@@ -86,26 +86,33 @@ Mood mood_from(const char* setting) {
   return !strcmp(setting, "hyped") ? kHyped : !strcmp(setting, "calm") ? kCalm : kCheeky;
 }
 
-size_t pick_line(const VoiceCue& cue, Mood mood, Units units, size_t last, uint32_t chance) {
+bool has_lines(const VoiceCue& cue, bool adult) {
+  for (size_t i = 0; i < cue.count; ++i)
+    if (((cue.lines[i].moods & kAdult) != 0) == adult) return true;
+  return false;
+}
+
+size_t pick_line(const VoiceCue& cue, Mood mood, Units units, bool adult, size_t last, uint32_t chance) {
   const unsigned other = units == kMetric ? kImperialOnly : kMetricOnly;
+  const unsigned group = adult ? kAdult : 0;
   size_t rare = 0, usual = 0;
   for (size_t i = 0; i < cue.count; ++i)
-    if ((cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
+    if ((cue.lines[i].moods & kAdult) == group && (cue.lines[i].moods & mood) && !(cue.lines[i].moods & other)) ++(cue.lines[i].moods & kRare ? rare : usual);
   const bool any = !usual && !rare;  // none for this mood: all but the rare ones will do
   if (rare && (!usual || chance % 10 == 0)) {
     size_t skip = chance / 10 % rare;
     for (size_t i = 0; i < cue.count; ++i) {
       const unsigned moods = cue.lines[i].moods;
-      if ((moods & mood) && (moods & kRare) && !(moods & other) && !skip--) return i;
+      if ((moods & kAdult) == group && (moods & mood) && (moods & kRare) && !(moods & other) && !skip--) return i;
     }
   }
   size_t skip = last || any ? 0 : chance / 10 % usual;
   for (size_t k = 0; k < 2 * cue.count; ++k) {
     const size_t i = (last + k) % cue.count;
     const unsigned moods = cue.lines[i].moods;
-    if (!(moods & (kRare | other)) && (any || (moods & mood)) && !skip--) return i;
+    if ((moods & kAdult) == group && !(moods & (kRare | other)) && (any || (moods & mood)) && !skip--) return i;
   }
-  return 0;
+  return cue.count;
 }
 
 void voice_wave(const VoiceLine& line, uint8_t* out, size_t count) {

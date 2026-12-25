@@ -54,8 +54,10 @@ bool note_trip(Codriver& codriver, const CarTime& time, const Link& link, Memory
 Talk take_settings(const nbt::app::Lifecycle& lifecycle, Codriver& codriver, Speaker& speaker) {
   const Talk talk = talk_from(lifecycle.settings().get("talk", "normal"));
   codriver.set_talk(talk);
+  const bool adult = !strcmp(lifecycle.settings().get("adult", "off"), "on");
+  codriver.set_chatter(adult);
   speaker.set_manner(mood_from(lifecycle.settings().get("mood", "cheeky")),
-                     units_from(lifecycle.settings().get("units", "imperial")));
+                     units_from(lifecycle.settings().get("units", "imperial")), adult);
   return talk;
 }
 
@@ -63,7 +65,7 @@ Talk take_settings(const nbt::app::Lifecycle& lifecycle, Codriver& codriver, Spe
  * and a write that fails is tried again. */
 class History {
  public:
-  History(const Link& link, const Memory& memory) : link_(link), memory_(memory), unsaved_(false), blocked_(false), tried_at_(0) {}
+  History(const Link& link, Memory& memory) : link_(link), memory_(memory), unsaved_(false), blocked_(false), tried_at_(0) {}
   void load(Memory* memory) {
     if (link_.load_memory(memory) != kUnreadable) return;
     blocked_ = !link_.set_aside_drives();
@@ -80,7 +82,12 @@ class History {
     tried_at_ = now;
     if (blocked_) {
       Memory* const there = new Memory();
-      blocked_ = link_.load_memory(there) != kNothingStored && !link_.set_aside_drives();
+      const Stored found = link_.load_memory(there);
+      if (found == kStored) {  // it can be read after all: the new drives go behind its own
+        for (size_t i = 0; i < memory_.count; ++i) remember(memory_.drives[i], there);
+        memory_ = *there;
+      }
+      blocked_ = found == kUnreadable && !link_.set_aside_drives();
       delete there;
     }
     if (!blocked_ && link_.put_memory(memory_)) unsaved_ = false;
@@ -89,7 +96,7 @@ class History {
 
  private:
   const Link& link_;
-  const Memory& memory_;
+  Memory& memory_;
   bool unsaved_, blocked_;
   uint64_t tried_at_;
 };
@@ -101,9 +108,14 @@ const char* state_text(Talk talk, bool quiet) {
 }  // namespace
 
 int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
+  const uint64_t started = nbt::app::monotonic_ms();
+  // What the screen asked for before now is over. Its time alone does not tell:
+  // the clock begins anew with the head unit, and the files stay.
+  Pair old_wish = {0, 0, 0}, old_mute = {0, 0, 0};
+  (void)link.get("request", &old_wish);
+  (void)link.get("mute", &old_mute);
   nbt::app::log_info("ready, service, caps %s", lifecycle.bridge_caps());
   if (!lifecycle.send_ready()) return 1;
-  const uint64_t started = nbt::app::monotonic_ms();
   link.note("Background started");
   const Pair self = {started, static_cast<uint64_t>(getpid()), 0};
   if (!link.put("service", self)) nbt::app::log_info("the screen will notice an end later");
@@ -123,7 +135,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   bool oil_due = false;
   CarTime seen = car.time();  // when the car was last awake: a drive that its sleep ended was over then
   uint64_t awake_at = 0;
-  uint64_t mute_id = 0;
+  uint64_t mute_id = old_mute.id;
   while (!lifecycle.stopping()) {
     const uint64_t now = nbt::app::monotonic_ms();
     Pair wish;
@@ -141,7 +153,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     if (due_look && link.get("request", &wish) && wish.id != answer.id) {
       answer.id = wish.id;
       reply = true;
-      if (wish.id >= started) {  // else from before this service, or before the head unit started
+      if (wish.id >= started && wish.id != old_wish.id) {
         if (wish.extra == kWishTalk && wish.value >= now && wish.value - now <= kLatestMs) speak_at = wish.value;
       }
     }

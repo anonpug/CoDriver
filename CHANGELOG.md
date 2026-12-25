@@ -3,6 +3,16 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 0.1.0
+
+- New setting "18+ lines", off by default: 304 lines with swearing and sex jokes, in the same voice, in place of the regular ones.
+- With it on he also says something when nothing has been worth a word for a few minutes on the move. With it off he keeps to the regular lines.
+- Fixed: Quiet from an earlier drive could silence a later one after the head unit had restarted.
+- Fixed: when the car gave no sideways readings on a drive, he said something out of place on parking instead of his last words.
+- Fixed: with "warnings only", filling up could keep back the ice warning.
+- Fixed: a history of drives that could not be read at first, but could later, was set aside; now the new drives are added to it.
+- Fixed: a remark about traffic or a long straight could keep back others that were due.
+
 ## 0.0.10
 
 - A history of drives that cannot be read never replaces an earlier one kept aside (`drives.unread`, `drives.unread.2` and so on), and is never written over when it cannot be set aside.

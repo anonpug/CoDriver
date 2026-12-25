@@ -44,8 +44,12 @@ bool Speaker::other_busy(uint64_t now) const {
 
 bool Speaker::say(Cue cue, uint64_t now) {
   const VoiceCue lines = voice(cue);
-  if (busy() || !lines.count || other_busy(now)) return false;
-  const size_t pick = pick_line(lines, mood_, units_, turn_[cue], static_cast<uint32_t>(now * 2654435761u >> 8));
+  if (busy() || !can_say(cue) || other_busy(now)) return false;
+  const uint32_t chance = static_cast<uint32_t>(now * 2654435761u >> 8);
+  const bool adult = adult_ && has_lines(lines, true);
+  size_t& turn = turn_[cue + (adult ? kCueCount : 0)];
+  const size_t pick = pick_line(lines, mood_, units_, adult, turn, chance);
+  if (pick >= lines.count) return false;
   // Told first and looked again after: of two that start at once, none goes on.
   const Pair words = {now, static_cast<uint64_t>(cue), static_cast<unsigned>(pick)};
   if (!link_.put(mine_, words)) return false;  // the other could not know
@@ -62,8 +66,8 @@ bool Speaker::say(Cue cue, uint64_t now) {
   from_ = 0;
   playing_since_ = now;
   if (!(line_.moods & kRare)) {  // after a rare one the turns go on where they were
-    turn_[cue] = pick + 1;
-    if (keep_) (void)link_.put_turns(turn_, kCueCount);
+    turn = pick + 1;
+    if (keep_) (void)link_.put_turns(turn_, kTurns);
   }
   sent_ = 0;
   started_ = pumped_ = now;

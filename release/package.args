@@ -25,6 +25,8 @@ mood|Mood|cheeky|cheeky,hyped,calm
 --setting
 units|Units|imperial|imperial,metric
 --setting
+adult|18+ lines (swearing)|off|off,on
+--setting
 debug_log|Debug log|off|off,on
 --property
 Project|anonpug CoDriver

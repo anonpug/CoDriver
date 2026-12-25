@@ -115,11 +115,11 @@ class CheckLaunchTest(unittest.TestCase):
                 os.close(lease_fd)
 
 
-def words(cue, mood="", without="-"):
-    """A pattern for any of a cue's lines, or of those with one mark and without another."""
+def words(cue, mood="", without="x"):
+    """A pattern for any of a cue's lines, or of those with one mark and without others: 18+ ones only when asked for."""
     lines = (line.split("|") for line in (ROOT / "assets/voice/lines.txt").read_text().splitlines() if "|" in line and line[0] != "#")
     return '"(' + "|".join(re.escape(text) for name, moods, text in lines
-                           if re.fullmatch(cue + r"_\d+", name) and mood in moods and without not in moods) + ')"'
+                           if re.fullmatch(cue + r"_\d+", name) and mood in moods and not set(without) & set(moods)) + ')"'
 
 
 @unittest.skipUnless(os.access(APP, os.X_OK) and os.access(MIXER, os.X_OK), "not built")
@@ -309,7 +309,7 @@ class LaunchTest(unittest.TestCase):
         service = self.service()
         time.sleep(12)  # cold for 10 s
         self.temperatures(90, 84)
-        service.wait(f"Mixed with music: {words('oil_warm', without='m')}", 15)
+        service.wait(f"Mixed with music: {words('oil_warm', without='mx')}", 15)
         self.assertGreater(self.loudest(), 8000)
         self.temperatures(95, 95)
         time.sleep(3)
@@ -328,8 +328,22 @@ class LaunchTest(unittest.TestCase):
                                "NBT_SETTING_UNITS": "metric"}, r"ready, service")
         time.sleep(1)
         self.temperatures(90, 135)
-        service.wait(f"Mixed with music: {words('oil_hot', without='i')}", 20)
+        service.wait(f"Mixed with music: {words('oil_hot', without='ix')}", 20)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_18_plus_lines_only_when_asked_for(self):
+        """Off by default; with them on they take the place of the others."""
+        self.mixer()
+        self.temperatures(90, 135)
+        for setting, pattern in ((None, words("oil_hot")), ("off", words("oil_hot")), ("on", words("oil_hot", "x", "-"))):
+            env = {"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data"}
+            if setting:
+                env["NBT_SETTING_ADULT"] = setting
+            service = self.launch(env, r"ready, service")
+            time.sleep(1)
+            self.temperatures(90, 136)
+            service.wait(f"Mixed with music: {pattern}", 25)
+            self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     def test_the_background_talks_about_the_driving(self):
         self.mixer()
@@ -670,6 +684,38 @@ class LaunchTest(unittest.TestCase):
         time.sleep(4)
         self.assertNotIn("Still", self.journal())
         self.assertEqual(service.stop(), 0)
+
+    def test_quiet_from_before_a_restart_is_over(self):
+        """The clock begins anew with the head unit: an old wish can look like a later one."""
+        self.mixer()
+        now = int(time.monotonic() * 1000)
+        (self.data / "mute").write_text(f"{now + 3600000} 0 2\n")
+        (self.data / "request").write_text(f"{now + 3600000} {now + 3500} 1\n")
+        service = self.service()
+        time.sleep(4)
+        self.assertEqual((self.data / "answer").read_text().split()[2], "0")
+        self.assertEqual(self.loudest(), 0)
+        now = int(time.monotonic() * 1000)  # a new one counts, though its number is lower
+        (self.data / "mute").write_text(f"{now} 0 2\n")
+        self.until(lambda: (self.data / "answer").read_text().split()[2] == "1", 3)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    def test_a_history_that_can_be_read_later_is_kept(self):
+        good = "drives1 7 1\n20 3 1 400 4000 8 0 end\n"
+        (self.data / "drives").write_text("damaged\n")
+        for i in range(1, 10):
+            (self.data / ("drives.unread" if i == 1 else f"drives.unread.{i}")).write_text("earlier\n")
+        self.value("driving.gear", '{"gear":5}')
+        self.value("driving.speedActual", '{"speedActual":50}')
+        service = self.service()
+        self.until(lambda: "new ones wait" in self.journal(), 3)
+        (self.data / "drives").write_text(good)
+        for i in range(66):
+            self.value("driving.speedActual", '{"speedActual":%d}' % (50 + i % 2))
+            time.sleep(1)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+        kept = (self.data / "drives").read_text().splitlines()
+        self.assertEqual((kept[0], kept[1], len(kept)), ("drives1 8 2", good.splitlines()[1], 3))
 
 
 class PackageTest(unittest.TestCase):

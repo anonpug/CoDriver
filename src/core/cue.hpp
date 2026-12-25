@@ -76,6 +76,7 @@ enum Cue {
   kWaiting,  // standing, not in Park
   kCruise,
   kSmooth,
+  kChatter,  // nothing at all is going on; it has 18+ lines only
   kCueCount  // none
 };
 
