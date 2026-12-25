@@ -4,6 +4,8 @@
 # the notices. The payload is a program of its own, without nbt-runner. Its
 # background service speaks, and writes a read-only page for the phone app, while iDrive shows something else. It reads the
 # clock and ten values of the car and sends the car nothing. Speaking needs no capability.
+# number-keys: iDrive's favorites 1 to 8 keep working while the screen is open
+# (NBT Manager 0.57; older ones ignore it).
 --app
 codriver
 --compat
@@ -13,7 +15,7 @@ nbt_6.5_armv7
 --bridge-uses
 show,controller
 --bridge-optional
-status,live-settings,touch,car-data,service,companion
+status,live-settings,touch,car-data,service,companion,number-keys
 --bridge-cds
 engine.temperature,sensors.temperatureExterior,sensors.fuel,driving.speedActual,engine.RPMSpeed,driving.gear,driving.acceleration,driving.steeringWheel,driving.mode,driving.DSCActive,vehicle.time
 --setting
