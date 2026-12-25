@@ -141,8 +141,8 @@ int main(int argc, char** argv) {
   crew::view_drive(first, &view);
   PICTURE("drive-silent");
   static crew::Journal journal;
-  crew::read_journal("1798000000 Background started\n1798000004 Oil 68 \xC2\xB0" "F (car says 20.0)\nnot ours\n"
-                     "1798000610 Oil 183 \xC2\xB0" "F (car says 84.0)\n"
+  crew::read_journal("1798000000 Background started\n1798000004 Drive: 23 min, smooth 8/10\nnot ours\n"
+                     "1798000610 Dropped: \"Hello there\"\n"
                      "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", &journal);
   if (journal.count != 4) return 1;
   crew::view_journal(journal, 1, &view);

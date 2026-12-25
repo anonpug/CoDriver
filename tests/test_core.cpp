@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <string>
 
 #include "app/voice.hpp"
@@ -1186,6 +1187,10 @@ static void link_files() {
 
 static void journal_cursor() {
   Journal before, after;
+  setenv("TZ", "UTC", 1);
+  tzset();
+  read_journal("1798000000 one\n", &before);
+  CHECK(!strcmp(before.rows[0].when, "Dec 23 04:26"));  // which day, too
   read_journal("1798000000 one\n1798000001 two\n1798000002 three\n", &before);
   read_journal("1798000000 one\n1798000001 two\n1798000002 three\n1798000003 four\n", &after);
   CHECK(follow_row(before, 0, after) == 0);  // on the newest: stays on the newest

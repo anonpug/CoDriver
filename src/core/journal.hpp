@@ -9,7 +9,7 @@ namespace crew {
 
 enum { kJournalRows = 40 };
 struct JournalRow {
-  char when[12], text[160];
+  char when[16], text[160];
   long long at;  // seconds since 1970: the same time of day comes every day
 };
 struct Journal {

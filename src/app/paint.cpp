@@ -285,9 +285,9 @@ void draw_journal(Canvas& c, const View& v) {
       c.box(b.x, b.y, b.w, b.h, kCursor, 4);
       c.box(b.x + 3, b.y + 3, b.w - 6, b.h - 6, kField, 3);
     }
-    c.text(60, b.y + 19, 130, v.journal.rows[i].when, kGrey, c.fonts.line, kLeft);
+    c.text(60, b.y + 19, 190, v.journal.rows[i].when, kGrey, c.fonts.line, kLeft);
     // Cut when long: the one in focus is whole below.
-    c.text(200, b.y + 19, 1020, v.journal.rows[i].text, kWhite, c.fonts.line, kLeft);
+    c.text(260, b.y + 19, 960, v.journal.rows[i].text, kWhite, c.fonts.line, kLeft);
   }
   c.box(44, 342, 1192, 2, kStroke, 0);
   if (v.journal.full[0]) c.paragraph(60, 384, 1160, v.journal.full, kGrey, c.fonts.line, 2, kLeft);

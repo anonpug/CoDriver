@@ -11,6 +11,9 @@ Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were c
 - A drive after the car slept is saved without a date until the clock is heard, instead of with the last drive's.
 - No smoothness score when the car never gave the sideways readings, since the corners were not counted.
 - The screen says "Not confirmed" instead of "Just said" when it cannot tell that you heard a line.
+- The app's screen notices within a second when he has stopped in the background, instead of after up to half a minute.
+- A line still waiting to be said is dropped when another screen covers CoDriver.
+- The Journal shows the date with each line, and no longer records temperatures, fuel and other single car readings. The summary line of each drive stays.
 - Damaged saved files are rejected, and the Journal's cursor tells apart the same words on two days.
 
 ## 0.0.9

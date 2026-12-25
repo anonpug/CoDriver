@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /* CoDriver. NBT Manager starts this program twice: once with the
  * screen (here) and once as the background service (app/service.cpp). */
+#include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -29,6 +31,7 @@ using nbt::app::monotonic_ms;
 const uint64_t kLaterMs = 30000;
 const uint64_t kPatienceMs = 20000;  // longer than any line and its answer
 const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
+const uint64_t kCoveredMs = 2000;  // no turn of the loop takes this long by itself
 const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
 /* A firm press of BACK. The SDK's Nav takes a press of up to 0.4 s as BACK and
@@ -59,7 +62,7 @@ class FirmBack : public nbt::ui::InputObserver {
 class Background {
  public:
   explicit Background(const Link& link)
-      : link_(link), asked_(0), asked_id_(0), started_(0), silent_(false), there_(false), quiet_(false), speak_at_(0), line_(), said_at_(0) {}
+      : link_(link), asked_(0), asked_id_(0), found_(0), started_(0), silent_(false), there_(false), quiet_(false), speak_at_(0), line_(), said_at_(0) {}
   void ask(uint64_t now, Wish wish, uint64_t when) {
     // Two wishes in one millisecond are still two.
     asked_id_ = now > asked_id_ ? now : asked_id_ + 1;
@@ -76,7 +79,17 @@ class Background {
     if (speak_at_ && (talk_off || now >= speak_at_)) speak_at_ = 0;  // nothing to count down to
     if (!asked_ || now - asked_ >= kAskEveryMs) ask(now, kWishAnswer, 0);
     Pair reply;
-    if (link_.get("answer", &reply) && reply.id == asked_id_) {
+    const bool answered = link_.get("answer", &reply) && reply.id == asked_id_;
+    Pair self;
+    const bool named = answered && link_.get("service", &self);
+    if (named && self.id > reply.value && self.id != found_) {  // a new one: ask it, once
+      found_ = self.id;
+      ask(now, kWishAnswer, 0);
+    } else if (named && self.id == reply.value && self.value && kill(static_cast<pid_t>(self.value), 0) && errno == ESRCH) {
+      there_ = quiet_ = false;  // it ended, however that was
+      silent_ = true;
+      speak_at_ = 0;
+    } else if (answered) {
       there_ = true;
       silent_ = false;
       started_ = reply.value;
@@ -112,7 +125,7 @@ class Background {
 
  private:
   const Link& link_;
-  uint64_t asked_, asked_id_, started_;
+  uint64_t asked_, asked_id_, found_, started_;
   bool silent_, there_, quiet_;
   uint64_t speak_at_;
   VoiceLine line_;
@@ -301,6 +314,7 @@ void Screen::say_waiting(uint64_t now) {
 void Screen::run() {
   FirmBack firm(window_.nav());
   window_.observe(&firm);
+  uint64_t last = 0;
   while (!lifecycle_.stopping()) {
     const uint64_t now = monotonic_ms();
     firm.at(now);
@@ -322,6 +336,9 @@ void Screen::run() {
       }
       fill(now);
     }
+    // The screen was covered, and the program paused: that line was for then.
+    if (last && now - last >= kCoveredMs) waiting_ = kCueCount;
+    last = now;
     say_waiting(now);
     if (speaker_.pump(now)) {
       char line[192];

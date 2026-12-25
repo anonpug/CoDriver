@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 /* What goes on while maps or music are on the screen: the co-driver watches the
- * drive and talks about it, and what was seen and said is written down. */
+ * drive and talks about it, and what he said is written down. */
 #include "app/service.hpp"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "app/phone.hpp"
 #include "app/speaker.hpp"
@@ -23,45 +24,6 @@ const uint64_t kDriveMs = 60000;   // moving for less than this is no drive to l
 const uint64_t kWishEveryMs = 500;
 const uint64_t kSaveAgainMs = 30000;  // between tries at a save that failed
 const uint64_t kSleptMs = 30000;      // this long without news: the car slept
-const uint64_t kNoteEveryMs = 10000;  // for one value: the journal is on flash
-
-class Watch {
- public:
-  Watch(const Car& car, const Link& link) : car_(car), link_(link) {
-    for (int i = 0; i < kReadingCount; ++i) {
-      told_[i] = false;
-      told_at_[i] = 0;
-      noted_[i] = 0;
-    }
-  }
-  /* The first value of each; then each step of 10 degrees or 5 litres, and each
-   * change of the drive mode and the stability control. */
-  void note_values(uint64_t now, Units units) {
-    for (int i = 0; i < kReadingCount; ++i) {
-      const Reading& r = car_.reading(i);
-      const double step = i == kFuel ? 5 : i >= kDriveMode ? 1 : 10;
-      if (!r.known) continue;
-      if (told_[i]) {
-        if (i > kFuel && i < kDriveMode) continue;
-        if (fabs(r.raw - noted_[i]) < step || now - told_at_[i] < kNoteEveryMs) continue;
-      }
-      char value[32], line[96];
-      reading_text(static_cast<ReadingId>(i), r, units, value, sizeof(value));
-      snprintf(line, sizeof(line), "%s %s (car says %.1f)", kReadings[i].name, value, r.raw);
-      link_.note(line);
-      told_[i] = true;
-      told_at_[i] = now;
-      noted_[i] = r.raw;
-    }
-  }
-
- private:
-  const Car& car_;
-  const Link& link_;
-  bool told_[kReadingCount];
-  uint64_t told_at_[kReadingCount];
-  double noted_[kReadingCount];
-};
 
 /* After a drive: its numbers into the journal and the memory, and the last
  * words that the memory gives. True when the memory changed. */
@@ -143,7 +105,8 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   if (!lifecycle.send_ready()) return 1;
   const uint64_t started = nbt::app::monotonic_ms();
   link.note("Background started");
-  Watch watch(car, link);
+  const Pair self = {started, static_cast<uint64_t>(getpid()), 0};
+  if (!link.put("service", self)) nbt::app::log_info("the screen will notice an end later");
   car.set_period(200);
   Codriver codriver;
   OilWarm oil;
@@ -184,7 +147,6 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     }
     // Without news the values are old ones: as if nobody had looked.
     if (car.look(now) && car.awake(now)) {
-      watch.note_values(now, units_from(lifecycle.settings().get("units", "imperial")));
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
       codriver.set_start(car.hour(), greeting(*memory, car.time()));
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));

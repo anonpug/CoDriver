@@ -63,7 +63,7 @@ void Phone::said(const Link& link) {
     const char* const words = strstr(row.text, ": \"");
     if (!words || (!strstr(row.text, spoken_text(kAsNavigation)) && !strstr(row.text, spoken_text(kInTheMix)))) continue;
     char line[121];
-    snprintf(line, sizeof(line), "%.5s  %s", row.when, words + 2);
+    snprintf(line, sizeof(line), "%s  %s", row.when, words + 2);
     if (page_.text(line)) ++shown;
   }
   if (!shown) page_.text("Nothing yet");

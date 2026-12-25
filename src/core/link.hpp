@@ -7,6 +7,7 @@
  *   mute            its last wish to be quiet or not, so that no later wish
  *                   takes its place before the service has seen it
  *   answer          the service's reply: "<id> <when it started> <1: quiet>"
+ *   service         which service runs: "<when it started> <its process> 0"
  *   words           the line the service says: "<since when> <cue> <line>",
  *                   or "0 0 0" when it is done
  *   words-screen    the same of the screen
