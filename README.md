@@ -30,13 +30,13 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 0.0.9, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner drives with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
+This is version 0.0.10, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and its owner drives with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
 
 **Not confirmed yet:** how he gets along with your real navigation and phone calls, and the other readings. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
 
 ## Install
 
-It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.0.9.nbt`. It is not in the NBTFoundry catalog yet.
+It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.0.10.nbt`. It is not in the NBTFoundry catalog yet.
 
 1. While parked, open **More → Downloads** in NBT Manager's phone app, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk.
 2. Open **CoDriver** from **App Manager**, play some music and press **Hear a line**.

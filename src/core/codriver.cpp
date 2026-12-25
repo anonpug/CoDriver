@@ -234,7 +234,8 @@ void Codriver::note_extremes(const Reading* r) {
 /* What shakes a passenger, against the time on the move. Speed has no part in
  * it, and firm corners a small one: some roads are made of them. */
 int Codriver::score() const {
-  if (moving_ms_ < kStageMs) return -1;
+  // Without the sideways readings the corners were not counted: no score.
+  if (moving_ms_ < kStageMs || !trip_.side_known) return -1;
   const double shaken = 1.5 * trip_.stops + trip_.launches + trip_.pushes + trip_.big_corners + 0.3 * trip_.corners;
   const double score = 10 - shaken * 10 / (static_cast<double>(moving_ms_) / kMinute + 5);
   return score < 2 ? 2 : static_cast<int>(score + 0.5);

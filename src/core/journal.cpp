@@ -22,6 +22,7 @@ void read_journal(const char* text, Journal* j) {
     const time_t at = static_cast<time_t>(seconds);
     JournalRow& row = j->rows[j->count++];
     memset(&row, 0, sizeof(row));
+    row.at = seconds;
     struct tm local;
     snprintf(row.when, sizeof(row.when), "--:--");
     if (localtime_r(&at, &local))
@@ -34,7 +35,7 @@ size_t follow_row(const Journal& before, size_t focus, const Journal& after) {
   if (!focus || focus >= before.count) return focus;
   const JournalRow& row = before.rows[focus];
   for (size_t i = 0; i < after.count; ++i)
-    if (!strcmp(after.rows[i].when, row.when) && !strcmp(after.rows[i].text, row.text)) return i;
+    if (after.rows[i].at == row.at && !strcmp(after.rows[i].text, row.text)) return i;
   return focus;
 }
 

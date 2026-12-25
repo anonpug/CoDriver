@@ -388,7 +388,8 @@ class LaunchTest(unittest.TestCase):
         (self.data / "request").write_text(f"{now} {now + 3000} 1\n")  # talk in 3 s
         time.sleep(1)
         now = int(time.monotonic() * 1000)
-        (self.data / "request").write_text(f"{now} 0 2\n")  # quiet
+        (self.data / "mute").write_text(f"{now} 0 2\n")  # quiet, and before the service looks
+        (self.data / "request").write_text(f"{now + 1} 0 0\n")  # another wish takes the request's place
         time.sleep(4)
         self.assertEqual(self.loudest(), 0)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
@@ -427,13 +428,22 @@ class LaunchTest(unittest.TestCase):
         self.value("driving.gear", '{"gear":3}')
         time.sleep(95)  # awake for 30 s, then asleep for a minute and more
         self.assertFalse((self.data / "drives").exists())
+        (self.data / "drives.next").mkdir()  # the drive cannot be written at first
         self.value("driving.speedActual", '{"speedActual":0}')  # awake, the clock not heard from yet
-        self.until(lambda: (self.data / "drives").exists(), 5)
+        self.until(lambda: "could not be saved" in self.journal(), 5)
+        (self.data / "drives.next").rmdir()
+        self.until(lambda: (self.data / "drives").exists(), 35)  # tried again
         self.assertIn(" 29966285 end", (self.data / "drives").read_text())  # 22:05 the evening before
         self.value("driving.gear", '{"gear":5}')
         self.value("driving.speedActual", '{"speedActual":40}')
         service.wait(f": {words('start')}", 10)  # not "Back already?" by the clock from before the sleep
+        for i in range(66):  # a second drive, and the clock is never heard from
+            self.value("driving.speedActual", '{"speedActual":%d}' % (40 + i % 2))
+            time.sleep(1)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+        records = (self.data / "drives").read_text().splitlines()[1:]
+        self.assertEqual(len(records), 2, records)
+        self.assertTrue(records[1].endswith(" 0 end"), records)  # no date, rather than the first drive's
 
     def test_a_sentence_ends_though_the_program_is_paused(self):
         self.mixer()

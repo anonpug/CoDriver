@@ -3,6 +3,16 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 0.0.10
+
+- A history of drives that cannot be read never replaces an earlier one kept aside (`drives.unread`, `drives.unread.2` and so on), and is never written over when it cannot be set aside.
+- A drive that cannot be saved is tried again, and a journal that cannot be read is no longer emptied when it is trimmed.
+- Tapping Quiet cannot be lost to the next request, and it clears the countdown and any line still waiting on the screen.
+- A drive after the car slept is saved without a date until the clock is heard, instead of with the last drive's.
+- No smoothness score when the car never gave the sideways readings, since the corners were not counted.
+- The screen says "Not confirmed" instead of "Just said" when it cannot tell that you heard a line.
+- Damaged saved files are rejected, and the Journal's cursor tells apart the same words on two days.
+
 ## 0.0.9
 
 - After the car has slept, he no longer goes by the clock from before, which could get the first words of a drive wrong.
