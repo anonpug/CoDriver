@@ -316,9 +316,9 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         journal = self.journal()
         self.assertEqual(journal.count('music: "Oil'), 1, journal)
-        for line in ("Background started", "Oil 68 \u00b0F (car says 20.0)", "Fuel 3.2 gal (car says 12.0)",
-                     "Oil 183 \u00b0F (car says 84.0)"):
-            self.assertIn(line, journal)
+        self.assertIn("Background started", journal)
+        for reading in ("car says", "Fuel", "\u00b0F"):  # the journal is no log of the car
+            self.assertNotIn(reading, journal)
 
     def test_metric(self):
         self.mixer()
@@ -330,9 +330,6 @@ class LaunchTest(unittest.TestCase):
         self.temperatures(90, 135)
         service.wait(f"Mixed with music: {words('oil_hot', without='i')}", 20)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
-        journal = self.journal()
-        for line in ("Oil 20 \u00b0C", "Fuel 12 L"):
-            self.assertIn(line, journal)
 
     def test_the_background_talks_about_the_driving(self):
         self.mixer()
@@ -388,7 +385,8 @@ class LaunchTest(unittest.TestCase):
         (self.data / "request").write_text(f"{now} {now + 3000} 1\n")  # talk in 3 s
         time.sleep(1)
         now = int(time.monotonic() * 1000)
-        (self.data / "request").write_text(f"{now} 0 2\n")  # quiet
+        (self.data / "mute").write_text(f"{now} 0 2\n")  # quiet, and before the service looks
+        (self.data / "request").write_text(f"{now + 1} 0 0\n")  # another wish takes the request's place
         time.sleep(4)
         self.assertEqual(self.loudest(), 0)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
@@ -427,13 +425,22 @@ class LaunchTest(unittest.TestCase):
         self.value("driving.gear", '{"gear":3}')
         time.sleep(95)  # awake for 30 s, then asleep for a minute and more
         self.assertFalse((self.data / "drives").exists())
+        (self.data / "drives.next").mkdir()  # the drive cannot be written at first
         self.value("driving.speedActual", '{"speedActual":0}')  # awake, the clock not heard from yet
-        self.until(lambda: (self.data / "drives").exists(), 5)
+        self.until(lambda: "could not be saved" in self.journal(), 5)
+        (self.data / "drives.next").rmdir()
+        self.until(lambda: (self.data / "drives").exists(), 35)  # tried again
         self.assertIn(" 29966285 end", (self.data / "drives").read_text())  # 22:05 the evening before
         self.value("driving.gear", '{"gear":5}')
         self.value("driving.speedActual", '{"speedActual":40}')
         service.wait(f": {words('start')}", 10)  # not "Back already?" by the clock from before the sleep
+        for i in range(66):  # a second drive, and the clock is never heard from
+            self.value("driving.speedActual", '{"speedActual":%d}' % (40 + i % 2))
+            time.sleep(1)
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+        records = (self.data / "drives").read_text().splitlines()[1:]
+        self.assertEqual(len(records), 2, records)
+        self.assertTrue(records[1].endswith(" 0 end"), records)  # no date, rather than the first drive's
 
     def test_a_sentence_ends_though_the_program_is_paused(self):
         self.mixer()
@@ -581,6 +588,45 @@ class LaunchTest(unittest.TestCase):
         self.until(lambda: answer()[2] == "1", 3)
         self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertEqual(second.stop(), 0, second.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_the_screen_notices_that_the_service_ended(self):
+        """However it ended, and long before the screen asks again."""
+        service, app = self.service(), self.screen()
+        self.until(lambda: (self.data / "answer").exists(), 3)
+        time.sleep(0.5)
+        service.proc.kill()
+        service.proc.wait()
+        time.sleep(1)
+        self.push()  # "Quiet", with nobody there to be quiet
+        time.sleep(1)
+        self.assertFalse((self.data / "mute").exists())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_a_waiting_line_is_dropped_when_the_screen_is_covered(self):
+        """NBT Manager pauses the program while iDrive has the screen."""
+        for covered in (False, True):
+            self.mixer() if not covered else None
+            app = self.screen()
+            self.car_test()
+            # The background is in the middle of a sentence.
+            (self.data / "words").write_text("%d 0 0\n" % (time.monotonic() * 1000))
+            self.push()  # "Radio check" waits for it
+            time.sleep(0.5)
+            self.assertNotIn("Screen,", self.journal())
+            if covered:
+                app.proc.send_signal(signal.SIGSTOP)
+                time.sleep(3)
+                app.proc.send_signal(signal.SIGCONT)
+            (self.data / "words").write_text("0 0 0\n")
+            if covered:
+                time.sleep(8)
+                self.assertNotIn("Screen,", self.journal())
+            else:
+                self.until(lambda: "Screen," in self.journal(), 12)
+                (self.data / "journal-screen").unlink()
+            self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     def test_old_values_are_not_news(self):
         """The car sleeps: its last values stay in their files, and say nothing."""

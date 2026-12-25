@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <string>
 
 #include "app/voice.hpp"
@@ -854,6 +855,16 @@ static void reports() {
     Codriver::Trip trip;
     CHECK(d.codriver.take_trip(&trip) && trip.score == -1);
   }
+  {  // a car that never says the sideways pull: corners unknown, so no score
+    Drive d;
+    d.r[kSide].known = false;
+    d.rolling();
+    d.run(200);
+    d.to(0, 8);
+    d.codriver.end_drive();
+    Codriver::Trip trip;
+    CHECK(d.codriver.take_trip(&trip) && !trip.side_known && trip.score == -1);
+  }
   for (int late = 0; late < 2; ++late) {  // the memory's words instead of the usual ones, also when told a moment later
     Drive d;
     d.rolling();
@@ -1110,11 +1121,35 @@ static void link_files() {
   // What cannot be read is set aside, so that the next drive does not write over it.
   CHECK(link.set_aside_drives() && !link.get_memory(&back) && !link.set_aside_drives());
   CHECK(system((std::string("test -s ") + dir + "/drives.unread").c_str()) == 0);
+  // A second one does not replace the first; with no name left, nothing moves.
+  for (int i = 2; i <= 10; ++i) {
+    char make[160];
+    snprintf(make, sizeof(make), "printf 'bad %d' >%s/drives", i, dir);
+    CHECK(system(make) == 0 && link.load_memory(&back) == kUnreadable);
+    CHECK(link.set_aside_drives() == (i <= 9));
+  }
+  CHECK(system((std::string("cd ") + dir + " && test $(wc -c <drives.unread) -gt 600 && grep -q 'bad 2' drives.unread.2 && "
+                "grep -q 'bad 9' drives.unread.9 && grep -q 'bad 10' drives && rm drives").c_str()) == 0);
+  CHECK(link.load_memory(&back) == kNothingStored);
+  // Nothing may follow the drives, and nothing may be missing.
+  const char* const wrong[] = {"drives1 0 0\nmore\n", "drives1 1 1\n5 1 1 1 1 8 9 end\ngarbage", "drives1 1 1\n5 1 1 1 1 8 9 ended\n",
+                               "drives1 1 1\n5 1 1 1 1 8 9 end", "drives1 1 1\n5 1 1 1 1 -7 9 end\n"};
+  for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); ++i) CHECK(!read_memory(wrong[i], &back));
+  CHECK(read_memory("drives1 1 1\n5 1 1 1 1 -1 9 end\n", &back) && back.count == 1);
   size_t turns[3] = {4, 0, 12}, kept[3] = {9, 9, 9};
   CHECK(!link.get_turns(kept, 3) && !kept[0] && link.put_turns(turns, 3) && link.get_turns(kept, 3));
   CHECK(kept[0] == 4 && kept[1] == 0 && kept[2] == 12);
   CHECK(!link.get_turns(kept, 2) && !kept[0]);  // another version's cues
   CHECK(system((std::string("printf 'turns1 3 4 0' >") + dir + "/turns").c_str()) == 0 && !link.get_turns(kept, 3) && !kept[0]);
+  const char* const short_turns[] = {"turns1 3 4 0 end\n", "turns1 3 4 x 2 end\n", "turns1 3 4 0 2 7 end\n", "turns1 3 4 -1 2 end\n"};
+  for (size_t i = 0; i < sizeof(short_turns) / sizeof(short_turns[0]); ++i) {
+    FILE* t = fopen((std::string(dir) + "/turns").c_str(), "w");
+    fputs(short_turns[i], t);
+    fclose(t);
+    CHECK(!link.get_turns(kept, 3) && !kept[0] && !kept[2]);
+  }
+  CHECK(!link.unreadable("nothing") && !link.unreadable("turns"));
+  CHECK(system((std::string("mkdir ") + dir + "/aside").c_str()) == 0 && link.unreadable("aside"));
   char tail[64];
   CHECK(link.tail(tail, sizeof(tail)) == 0);
   link.note("first");
@@ -1152,12 +1187,20 @@ static void link_files() {
 
 static void journal_cursor() {
   Journal before, after;
+  setenv("TZ", "UTC", 1);
+  tzset();
+  read_journal("1798000000 one\n", &before);
+  CHECK(!strcmp(before.rows[0].when, "Dec 23 04:26"));  // which day, too
   read_journal("1798000000 one\n1798000001 two\n1798000002 three\n", &before);
   read_journal("1798000000 one\n1798000001 two\n1798000002 three\n1798000003 four\n", &after);
   CHECK(follow_row(before, 0, after) == 0);  // on the newest: stays on the newest
   CHECK(follow_row(before, 1, after) == 2 && !strcmp(after.rows[2].text, "two"));
   read_journal("1798000003 four\n", &after);
   CHECK(follow_row(before, 2, after) == 2);  // its line is gone
+  // The same words at the same time of another day are another line.
+  read_journal("1798000000 one\n1798000001 two\n1798000002 three\n", &before);
+  read_journal("1798000000 one\n1798000001 two\n1798000002 three\n1798086401 two\n", &after);
+  CHECK(follow_row(before, 1, after) == 2 && after.rows[2].at == 1798000001);
 }
 
 int main() {

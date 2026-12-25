@@ -133,11 +133,14 @@ bool read_memory(const char* text, Memory* memory) {
     text = strchr(text, '\n');
     if (!text) return false;
     DriveRecord& d = m.drives[m.count];
-    char end[4];
-    if (sscanf(++text, "%d %d %d %d %d %d %lld %3s", &d.minutes, &d.corners, &d.stops, &d.side, &d.revs, &d.score, &d.when, end) != 8 ||
-        strcmp(end, "end") || d.minutes < 0 || d.stops < 0 || d.score > 10)
+    int used = 0;
+    if (sscanf(++text, "%d %d %d %d %d %d %lld end%n", &d.minutes, &d.corners, &d.stops, &d.side, &d.revs, &d.score, &d.when, &used) != 7 ||
+        !used || text[used] != '\n' || d.minutes < 0 || d.stops < 0 || d.score < -1 || d.score > 10)
       return false;
   }
+  // Nothing may follow the last line.
+  text = strchr(text, '\n');
+  if (!text || text[1]) return false;
   *memory = m;
   return true;
 }

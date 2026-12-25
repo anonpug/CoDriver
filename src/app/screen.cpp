@@ -84,7 +84,8 @@ void put_words(const Shown& s, View* v) {
       v->home.played = static_cast<uint8_t>(bars >= kWaveBars ? static_cast<uint64_t>(kWaveBars) : bars / 3 * 3 + 1);
       return;
     }
-    put(v->home.label, "JUST SAID");
+    const bool unsure = said.how == kDropped || said.how == kNoMixer || said.how == kNoAnswer;
+    put(v->home.label, unsure ? "NOT CONFIRMED" : "JUST SAID");
     v->home.played = kWaveBars;
     if (passed < 60000)
       put(v->home.when, "Just now");
@@ -92,7 +93,7 @@ void put_words(const Shown& s, View* v) {
       snprintf(v->home.when, sizeof(v->home.when), "%u min ago", static_cast<unsigned>(passed / 60000));
     else
       snprintf(v->home.when, sizeof(v->home.when), "%u h ago", static_cast<unsigned>(passed / 3600000));
-    if (said.how == kDropped || said.how == kNoMixer || said.how == kNoAnswer) {
+    if (unsure) {
       put(v->home.under, spoken_text(said.how));
       v->home.under_tone = kWarn;
       return;
@@ -214,7 +215,7 @@ void view_drive(const Memory& m, View* v) {
   put(t[5].name, "BIG STOPS");
   for (int i = 0; i < kTiles; ++i) t[i].level = -1;
   if (d.score < 0) {
-    put(t[0].value, "Too short to say");
+    put(t[0].value, d.side < 0 ? unknown : "Too short to say");
   } else {
     snprintf(t[0].value, sizeof(t[0].value), "%d", d.score);
     put(t[0].unit, "out of 10");
@@ -267,7 +268,7 @@ void view_journal(const Journal& j, size_t focus, View* v) {
     snprintf(v->status, sizeof(v->status), "%u of %u", static_cast<unsigned>(focus + 1), static_cast<unsigned>(j.count));
     v->status_tone = kMuted;
   }
-  put(v->footer, j.count ? "The whole line is below the list" : "He writes down what he says and sees");
+  put(v->footer, j.count ? "The whole line is below the list" : "He writes down what he says");
   put(v->keys, "BACK: CAR TEST");
 }
 

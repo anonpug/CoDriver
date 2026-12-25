@@ -34,7 +34,9 @@ bool Speaker::finish(Spoken how) {
 
 bool Speaker::other_busy(uint64_t now) const {
   Pair said;
-  if (!link_.get(other_, &said) || !said.id || said.id > now || said.value >= kCueCount) return false;
+  // A turn that cannot be read might be running: better to say nothing.
+  if (!link_.get(other_, &said)) return link_.unreadable(other_);
+  if (!said.id || said.id > now || said.value >= kCueCount) return false;
   const VoiceCue lines = voice(static_cast<Cue>(said.value));
   // One that was stopped in mid-sentence never writes that it is done.
   return said.extra < lines.count && now - said.id < lines.lines[said.extra].count * 1000ull / kVoiceRate + kAnswerMs;

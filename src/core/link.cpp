@@ -24,15 +24,19 @@ bool write_all(int fd, const char* data, size_t size) {
   return true;
 }
 
-size_t read_some(int fd, char* out, size_t room) {
-  size_t have = 0;
+/* False on a read that fails; what came before it is counted. */
+bool read_some(int fd, char* out, size_t room, size_t* length) {
+  size_t& have = *length;
+  have = 0;
+  bool ok = true;
   while (have < room) {
     const ssize_t n = ::read(fd, out + have, room - have);
     if (n < 0 && errno == EINTR) continue;
+    if (n < 0) ok = false;
     if (n <= 0) break;
     have += static_cast<size_t>(n);
   }
-  return have;
+  return ok;
 }
 }  // namespace
 
@@ -84,14 +88,26 @@ bool Link::get_turns(size_t* turns, size_t count) const {
   if (!path("turns", p, sizeof(p))) return false;
   const int fd = ::open(p, O_RDONLY);
   if (fd < 0) return false;
-  text[read_some(fd, text, sizeof(text) - 1)] = 0;
+  size_t length;
+  const bool read = read_some(fd, text, sizeof(text) - 1, &length);
+  text[length] = 0;
   ::close(fd);
   unsigned had;
   int at = 0;
-  if (sscanf(text, "turns1 %u%n", &had, &at) != 1 || had != count || !strstr(text, " end\n")) return false;
-  char* next = text + at;
-  for (size_t i = 0; i < count; ++i) turns[i] = strtoul(next, &next, 10) % 1000;
-  return true;
+  if (!read || sscanf(text, "turns1 %u%n", &had, &at) != 1 || had != count) return false;
+  // As many numbers as said, and the end right after them; else none counts.
+  const char* next = text + at;
+  bool ok = true;
+  for (size_t i = 0; ok && i < count; ++i) {
+    ok = next[0] == ' ' && next[1] >= '0' && next[1] <= '9';
+    if (!ok) break;
+    char* after;
+    turns[i] = strtoul(next + 1, &after, 10) % 1000;
+    next = after;
+  }
+  if (ok && !strcmp(next, " end\n")) return true;
+  for (size_t i = 0; i < count; ++i) turns[i] = 0;
+  return false;
 }
 
 bool Link::put_memory(const Memory& memory) const {
@@ -100,19 +116,32 @@ bool Link::put_memory(const Memory& memory) const {
   return n && write_whole("drives", text, n);
 }
 
-bool Link::get_memory(Memory* memory) const {
+Stored Link::load_memory(Memory* memory) const {
   char p[448], text[4096];
-  if (!path("drives", p, sizeof(p))) return false;
+  if (!path("drives", p, sizeof(p))) return kNothingStored;
   const int fd = ::open(p, O_RDONLY);
-  if (fd < 0) return false;
-  text[read_some(fd, text, sizeof(text) - 1)] = 0;
+  if (fd < 0) return errno == ENOENT ? kNothingStored : kUnreadable;
+  size_t length;
+  const bool read = read_some(fd, text, sizeof(text) - 1, &length);
+  text[length] = 0;
   ::close(fd);
-  return read_memory(text, memory);
+  // One that fills the room is longer than any this program writes.
+  if (!read || length == sizeof(text) - 1 || strlen(text) != length) return kUnreadable;
+  return read_memory(text, memory) ? kStored : kUnreadable;
 }
 
 bool Link::set_aside_drives() const {
   char from[448], to[448];
-  return path("drives", from, sizeof(from)) && path("drives.unread", to, sizeof(to)) && !rename(from, to);
+  if (!path("drives", from, sizeof(from))) return false;
+  for (int i = 1; i <= 9; ++i) {
+    char name[24];
+    snprintf(name, sizeof(name), i == 1 ? "drives.unread" : "drives.unread.%d", i);
+    struct stat st;
+    if (!path(name, to, sizeof(to))) return false;
+    if (!lstat(to, &st)) continue;  // taken
+    return errno == ENOENT && !rename(from, to);
+  }
+  return false;
 }
 
 bool Link::get(const char* name, Pair* pair) const {
@@ -120,8 +149,10 @@ bool Link::get(const char* name, Pair* pair) const {
   if (!path(name, p, sizeof(p))) return false;
   const int fd = ::open(p, O_RDONLY);
   if (fd < 0) return false;
-  const size_t n = read_some(fd, text, sizeof(text) - 1);
+  size_t n;
+  const bool read = read_some(fd, text, sizeof(text) - 1, &n);
   ::close(fd);
+  if (!read) return false;
   text[n] = 0;
   unsigned long long id, value;
   unsigned extra;
@@ -132,9 +163,21 @@ bool Link::get(const char* name, Pair* pair) const {
   return true;
 }
 
+bool Link::unreadable(const char* name) const {
+  char p[448], text[80];
+  if (!path(name, p, sizeof(p))) return false;
+  const int fd = ::open(p, O_RDONLY);
+  if (fd < 0) return errno != ENOENT;
+  size_t n;
+  const bool read = read_some(fd, text, sizeof(text), &n);
+  ::close(fd);
+  return !read;
+}
+
 bool Link::halve(const char* journal) const {
   char text[kJournalMax / 2];
-  return write_whole(journal, text, tail_of(journal, text, sizeof(text)));
+  size_t n;
+  return tail_of(journal, text, sizeof(text), &n) && write_whole(journal, text, n);
 }
 
 void Link::note(const char* text) const {
@@ -153,17 +196,24 @@ void Link::note(const char* text) const {
   ::close(fd);
 }
 
-size_t Link::tail_of(const char* name, char* out, size_t size) const {
+bool Link::tail_of(const char* name, char* out, size_t size, size_t* length) const {
   char p[448];
   out[0] = 0;
-  if (!path(name, p, sizeof(p))) return 0;
+  *length = 0;
+  if (!path(name, p, sizeof(p))) return false;
   const int fd = ::open(p, O_RDONLY);
-  if (fd < 0) return 0;
+  if (fd < 0) return false;
   struct stat st;
-  const bool cut = !fstat(fd, &st) && static_cast<size_t>(st.st_size) > size - 1;
-  if (cut) (void)lseek(fd, st.st_size - static_cast<off_t>(size - 1), SEEK_SET);
-  size_t n = read_some(fd, out, size - 1);
+  bool ok = !fstat(fd, &st);
+  const bool cut = ok && static_cast<size_t>(st.st_size) > size - 1;
+  if (cut) ok = lseek(fd, st.st_size - static_cast<off_t>(size - 1), SEEK_SET) >= 0;
+  size_t n = 0;
+  if (ok) ok = read_some(fd, out, size - 1, &n);
   ::close(fd);
+  if (!ok) {
+    out[0] = 0;
+    return false;
+  }
   out[n] = 0;
   if (cut) {  // from the first whole line
     const char* first = strchr(out, '\n');
@@ -171,15 +221,17 @@ size_t Link::tail_of(const char* name, char* out, size_t size) const {
     memmove(out, out + skip, n - skip + 1);
     n -= skip;
   }
-  return n;
+  *length = n;
+  return true;
 }
 
 size_t Link::tail(char* out, size_t size) const {
   char text[2][4096];
   const char* at[2] = {text[0], text[1]};
   const size_t room = size / 2 < sizeof(text[0]) ? size / 2 : sizeof(text[0]);
-  (void)tail_of("journal", text[0], room);
-  (void)tail_of("journal-screen", text[1], room);
+  size_t length;
+  (void)tail_of("journal", text[0], room, &length);
+  (void)tail_of("journal-screen", text[1], room, &length);
   size_t n = 0;
   while (*at[0] || *at[1]) {  // each is in order: the earlier line first
     const int k = !*at[0] ? 1 : !*at[1] ? 0 : strtoll(at[1], NULL, 10) < strtoll(at[0], NULL, 10);
