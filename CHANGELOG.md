@@ -3,6 +3,15 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 0.0.9
+
+- After the car has slept, he no longer goes by the clock from before, which could get the first words of a drive wrong.
+- Quiet, and Talk off, also call off a test sentence that is still to come.
+- A waiting "oil's warm" is dropped when the oil can no longer be seen to be warm.
+- The screen and the background stay silent rather than talk over each other when one cannot tell the other.
+- A history of drives that cannot be read is kept as `drives.unread` instead of being written over.
+- The phone page says so when he has stopped, the Journal's cursor stays on its line, and no countdown shows for a test that could not be asked for.
+
 ## 0.0.8
 
 - A press of BACK leaves CoDriver from its first page, without holding it. On the other pages it goes back one. He finishes his sentence, and in the background he stays.

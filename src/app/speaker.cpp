@@ -46,7 +46,7 @@ bool Speaker::say(Cue cue, uint64_t now) {
   const size_t pick = pick_line(lines, mood_, units_, turn_[cue], static_cast<uint32_t>(now * 2654435761u >> 8));
   // Told first and looked again after: of two that start at once, none goes on.
   const Pair words = {now, static_cast<uint64_t>(cue), static_cast<unsigned>(pick)};
-  (void)link_.put(mine_, words);
+  if (!link_.put(mine_, words)) return false;  // the other could not know
   if (other_busy(now)) {
     const Pair silence = {0, 0, 0};
     (void)link_.put(mine_, silence);

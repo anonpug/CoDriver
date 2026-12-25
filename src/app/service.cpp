@@ -114,7 +114,9 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   Speaker speaker(link, "words", "words-screen");
   speaker.keep_turns();
   Memory* const memory = new Memory();  // kept until the end; too large for the stack
-  (void)link.get_memory(memory);
+  if (!link.get_memory(memory) && link.set_aside_drives()) {
+    link.note("The earlier drives could not be read: kept as drives.unread");
+  }
   Phone* const phone = new Phone();
   nbt::app::log_info("phone page %s", phone->start() ? "available" : "not granted");
   Talk talk = take_settings(lifecycle, codriver, speaker);
@@ -133,7 +135,10 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       reply = true;
       if (wish.id >= started) {  // else from before this service, or before the head unit started
         if (wish.extra == kWishTalk && wish.value >= now && wish.value - now <= kLatestMs) speak_at = wish.value;
-        if (wish.extra == kWishQuiet) codriver.set_quiet(true);
+        if (wish.extra == kWishQuiet) {
+          codriver.set_quiet(true);
+          speak_at = 0;
+        }
         if (wish.extra == kWishNoQuiet) codriver.set_quiet(false);
       }
     }
@@ -145,14 +150,15 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));
       if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now, true);
       if (note_trip(codriver, seen, link, memory)) phone->renew();
-      seen = car.time();
+      if (car.time().known) seen = car.time();
     }
     // "Oil's warm" can wait for its turn.
-    if (oil_due && !codriver.wanted(kOilWarm)) oil_due = false;
+    if (oil_due && (!codriver.wanted(kOilWarm) || !car.awake(now) || !OilWarm::warm(car.reading(kOil)))) oil_due = false;
     if (oil_due && codriver.has_room(now) && speaker.say(kOilWarm, now)) {
       oil_due = false;
       codriver.spoke(now);
     }
+    if (speak_at && (talk == kTalkOff || now > speak_at + kLatestMs)) speak_at = 0;  // nobody expects it now
     if (speak_at && now >= speak_at && speaker.say(kBackground, now)) {
       speak_at = 0;
       codriver.spoke(now);
@@ -185,6 +191,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   }
   codriver.end_drive();
   (void)note_trip(codriver, seen, link, memory);
+  phone->last(*memory, link, "He isn't running");
   delete phone;
   delete memory;
   lifecycle.close_fds();

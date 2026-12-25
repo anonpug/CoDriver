@@ -110,6 +110,11 @@ bool Link::get_memory(Memory* memory) const {
   return read_memory(text, memory);
 }
 
+bool Link::set_aside_drives() const {
+  char from[448], to[448];
+  return path("drives", from, sizeof(from)) && path("drives.unread", to, sizeof(to)) && !rename(from, to);
+}
+
 bool Link::get(const char* name, Pair* pair) const {
   char p[448], text[80];
   if (!path(name, p, sizeof(p))) return false;

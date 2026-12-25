@@ -90,7 +90,7 @@ bool OilWarm::sample(const Reading& oil, unsigned long long now) {
     return false;
   }
   cold_ = false;
-  if (!armed_ || oil.raw < 82) return false;
+  if (!armed_ || !warm(oil)) return false;
   armed_ = false;
   return true;
 }

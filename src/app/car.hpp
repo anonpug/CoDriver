@@ -14,7 +14,9 @@ namespace crew {
  * second. */
 class Car {
  public:
-  Car() : granted_(false), period_(1000), at_(0), slow_at_(0), news_at_(0), time_(), hour_(-1) {
+  Car()
+      : granted_(false), period_(1000), at_(0), slow_at_(0), news_at_(0), time_(), hour_(-1), time_sequence_(0),
+        old_time_(0), slept_(false), time_is_old_(false) {
     memset(sequence_, 0, sizeof(sequence_));
     memset(readings_, 0, sizeof(readings_));
     memset(text_, 0, sizeof(text_));
@@ -26,11 +28,19 @@ class Car {
   bool look(uint64_t now) {
     if (!granted_ || (at_ && now - at_ < period_)) return false;
     at_ = now;
-    const bool all = !slow_at_ || now - slow_at_ >= 1000;
+    // The clock's last word from before a sleep is not the time: not until it says more.
+    if (news_at_ && !awake(now) && !slept_) {
+      slept_ = time_is_old_ = true;
+      old_time_ = time_sequence_;
+    }
+    // Asleep, all is looked at every time: what wakes the car is read with the rest.
+    const bool all = !slow_at_ || now - slow_at_ >= 1000 || slept_;
     if (all) {
       slow_at_ = now;
       char text[201];
-      const bool told = data_.read("vehicle.time", text, sizeof(text), NULL);
+      bool told = data_.read("vehicle.time", text, sizeof(text), &time_sequence_);
+      if (time_is_old_ && time_sequence_ != old_time_) time_is_old_ = false;
+      told = told && !time_is_old_;
       time_ = take_time(told ? text : NULL);
       double hour;  // some cars may give the hour without a date
       hour_ = told && json_number(text, "hour", &hour) && hour >= 0 && hour < 24 ? static_cast<int>(hour) : -1;
@@ -44,6 +54,7 @@ class Car {
       if (!there) text_[i][0] = 0;
       readings_[i] = take_reading(static_cast<ReadingId>(i), there ? text_[i] : NULL);
     }
+    if (awake(now)) slept_ = false;
     return true;
   }
   /* Whether any value is new. A running engine always has news; without any
@@ -67,6 +78,8 @@ class Car {
   uint64_t sequence_[kReadingCount];
   CarTime time_;
   int hour_;
+  uint64_t time_sequence_, old_time_;
+  bool slept_, time_is_old_;
   Reading readings_[kReadingCount];
   char text_[kReadingCount][201];
 };

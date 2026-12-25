@@ -16,6 +16,9 @@ struct Journal {
   size_t count;
 };
 void read_journal(const char* text, Journal* journal);
+/* Where the cursor goes when newer lines came in: with its line, but it stays
+ * on the newest when it was there. */
+size_t follow_row(const Journal& before, size_t focus, const Journal& after);
 
 /* How a line went, as far as the program can tell; the journal has it. */
 enum Spoken {

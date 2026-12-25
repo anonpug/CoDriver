@@ -20,6 +20,12 @@ class Phone {
   void renew() { due_ = true; }
   /* Writes the page when it is due; one that failed again after five seconds. */
   void update(const Memory& memory, const Link& link, const char* state, uint64_t now);
+  /* The page as the program ends, whenever it was last written. */
+  void last(const Memory& memory, const Link& link, const char* state) {
+    due_ = true;
+    tried_at_ = 0;
+    update(memory, link, state, 0);
+  }
 
  private:
   void last_drive(const Memory& memory);
