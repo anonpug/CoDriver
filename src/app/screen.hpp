@@ -16,6 +16,7 @@ namespace crew {
 
 enum HomeButton { kHomeQuiet, kHomeHear, kHomeDrive, kHomeTest, kHomeButtons };
 enum TestButton { kTestCheck, kTestLater, kTestJournal, kTestBack, kTestButtons };
+enum WelcomeButton { kWelcomeDone, kWelcomeAgain, kWelcomeButtons };
 enum { kDriveButtons = 1 };  // back
 
 /* The last line heard from either process, while the screen was there. */
@@ -31,22 +32,24 @@ struct Shown {
   const Car* car;
   uint64_t now;
   Said said;
-  Units units;                 // the owner's setting
-  Talk talk;                   // the owner's setting
-  Cue checked;                 // the last line this screen said
-  Spoken spoken;               // and how it went
-  bool talking;                // it is saying it
-  int seconds_left;            // until the background talks; -1: not asked
-  bool asked_service, service; // the background: asked, and there
+  Units units;                  // the owner's setting
+  Talk talk;                    // the owner's setting
+  Cue checked;                  // the last line this screen said
+  Spoken spoken;                // and how it went
+  bool talking;                 // it is saying it
+  int seconds_left;             // until the background talks; -1: not asked
+  bool asked_service, service;  // the background: asked, and there
   unsigned service_minutes;
-  bool quiet;                  // until Park
-  Cue waiting;                 // asked for here while the background talks; kCueCount: none
-  bool awake;                  // the car's values change
-  const DriveRecord* drive;    // NULL: none yet
+  bool quiet;                // until Park
+  Cue waiting;               // asked for here while the background talks; kCueCount: none
+  bool awake;                // the car's values change
+  const DriveRecord* drive;  // NULL: none yet
 };
 
 /* Each fills all of `view`; `focus` is the slot the cursor is on. */
 void view_home(const Shown& shown, size_t focus, View* view);
+/* The first time the app is opened. */
+void view_welcome(const Shown& shown, size_t focus, View* view);
 void view_test(const Shown& shown, size_t focus, View* view);
 /* The last of `memory`'s, which has one. */
 void view_drive(const Memory& memory, View* view);

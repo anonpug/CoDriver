@@ -12,6 +12,12 @@ radio_check_2|k|Co-driver here. Radio check. If you can hear me, we're in busine
 background_1|ch|Still here! Did you really think the maps would shut me up?
 background_2|k|Still here. Did you really think the maps would shut me up?
 
+# The first time the app is opened: who he is, then the setting he needs
+welcome_1|ch|Hello! I'm your co-driver! I can't see the road ahead, so I just judge everything behind us!
+welcome_2|k|Hello. I'm your co-driver. I can't see the road ahead, so I only judge what's behind us.
+welcome_start_1|ch|One thing! In NBT Manager, turn on Start with the car, or I'll sleep through your best driving!
+welcome_start_2|k|One thing. In NBT Manager, turn on Start with the car. Otherwise I'll sleep through your drives.
+
 # Setting off: by day, in the morning, at night
 start_1|ch|Belts tight! Helmet on! I've said goodbye to my family! Let's go!
 start_2|ch|Three, two, one! And we're off! I forgot my notes!
@@ -1130,3 +1136,5 @@ chatter_77|chkx|The car wash is the only time this thing gets a rub down. Same. 
 chatter_78|chkx|Run-flat tyres. Hard, noisy and no fun to ride. I've been called worse.
 radio_check_4|chkx|Radio check! Testing, testing! Tits, ass, torque! Loud and fucking clear!
 background_4|chkx|Still in here! Open any fucking screen you like! I live here now!
+welcome_3|chkx|Hello! I'm your co-driver! I can't see shit up ahead, so I just judge the shit behind us!
+welcome_start_3|chkx|One thing! In NBT Manager, turn on Start with the car, or I'll sleep through all your fuckups!

@@ -130,6 +130,7 @@ class LaunchTest(unittest.TestCase):
         self.data, self.car = self.tmp / "data", self.tmp / "car"
         self.data.mkdir()
         self.car.mkdir()
+        (self.data / "welcome").write_text("1 0 0\n")  # not the first time
         self.sequence = 0
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
@@ -176,7 +177,7 @@ class LaunchTest(unittest.TestCase):
     def service(self):
         return self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data"}, r"ready, service")
 
-    def screen(self):
+    def screen(self, **settings):
         x, display = xvfb()
         self.addCleanup(lambda: (x.terminate(), x.wait(timeout=5)))
         theirs, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -185,7 +186,7 @@ class LaunchTest(unittest.TestCase):
         self.inputs, self.turned = 0, 0
         app = self.launch({"NBT_ROLE": "app", "DISPLAY": display, "LIBGL_ALWAYS_SOFTWARE": "1",
                            "NBT_BRIDGE_CAPS": "show,controller,car-data",
-                           "NBT_CONTROLLER_FD": str(theirs.fileno())}, r"ready, 1280x480", (theirs.fileno(),))
+                           "NBT_CONTROLLER_FD": str(theirs.fileno()), **settings}, r"ready, 1280x480", (theirs.fileno(),))
         self.move()  # keys count once all were seen up
         return app
 
@@ -276,6 +277,58 @@ class LaunchTest(unittest.TestCase):
         self.assertGreater(self.sound.stat().st_size, heard)  # still talking
         self.assertIsNone(service.proc.poll())
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_the_welcome_comes_once(self):
+        """He says who he is and what he needs by himself, again when asked, and never after "Let's go"."""
+        self.mixer()
+        (self.data / "welcome").unlink()
+        app = self.screen()
+        app.wait(f"Screen, Mixed with music: {words('welcome')}", 20)
+        self.go(1)  # the cursor alone changes nothing
+        app.wait(f"Screen, Mixed with music: {words('welcome_start')}", 20)
+        self.assertFalse((self.data / "welcome").exists())
+        self.push()  # "Say it again"
+        app.wait(f"Screen, Mixed with music: {words('welcome')}", 20)
+        self.go(-1)
+        self.push()  # "Let's go": the second line is not said any more
+        self.until(lambda: (self.data / "welcome").exists(), 3)
+        self.push()  # on "Hear a line"
+        app.wait(f"Screen, Mixed with music: {words('start')}", 15)
+        self.back()
+        app.wait(r"BACK: closing", 3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
+        app = self.screen()
+        time.sleep(2)
+        self.back()  # the first page again, not the welcome
+        app.wait(r"BACK: closing", 3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_back_skips_the_welcome(self):
+        """One press goes to the first page, and he drops what he had yet to say."""
+        self.mixer()
+        (self.data / "welcome").unlink()
+        app = self.screen()
+        self.back()
+        self.assertTrue((self.data / "welcome").exists())
+        time.sleep(2)
+        self.assertIsNone(app.proc.poll())
+        self.assertNotIn("Start with the car", self.journal())
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_the_welcome_with_talk_off(self):
+        """He says nothing by himself, but does when asked."""
+        self.mixer()
+        (self.data / "welcome").unlink()
+        app = self.screen(NBT_SETTING_TALK="off")
+        time.sleep(3)
+        self.assertNotIn("music", self.journal())
+        self.go(1)
+        self.push()  # "Say it again"
+        app.wait(f"Screen, Mixed with music: {words('welcome')}", 20)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_no_mixer_is_said_so(self):

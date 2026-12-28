@@ -12,14 +12,24 @@
 
 namespace crew {
 
-enum Layout { kHomeLayout, kDriveLayout, kTestLayout, kJournalLayout };
+enum Layout { kHomeLayout, kDriveLayout, kTestLayout, kJournalLayout, kWelcomeLayout };
+enum Face { kReadyFace, kTalkingFace, kQuietFace, kOffFace };  // the co-driver's
 enum Tone { kPlain, kMuted, kAccent, kGood, kCold, kWarn, kHot };
 
-enum { kButtons = 4, kWaveBars = 60, kGauges = 4, kCells = 12, kTiles = 6, kJournalInSight = 6, kTrend = 12 };
+enum {
+  kButtons = 4,
+  kWaveBars = 60,
+  kGauges = 4,
+  kCells = 12,
+  kTiles = 6,
+  kJournalInSight = 8,
+  kTrend = 12
+};
 
 struct Button {
   char label[24];
   bool off;  // there, but of no use now
+  bool on;   // it ends something that is on: lit
 };
 struct Gauge {
   char name[16], value[24];
@@ -47,20 +57,23 @@ struct View {
   Button buttons[kButtons];
   size_t button_count;
   struct Home {
-    char label[24], when[24], words[160], under[64];
+    char label[24], when[24], words[160], hint[64],
+        under[32];  // the last two: under his words, and under himself
     uint8_t under_tone;
+    uint8_t face;
     bool talking;             // `words` are being said
     uint8_t wave[kWaveBars];  // his voice, loudest 255
-    uint8_t played;           // from here on what changes often: bars of it; all, once it is said
     Gauge gauges[kGauges];
+    uint8_t played;  // the last, as it changes often: bars of the wave; all, once it is said
   } home;
+  char steps[2][96];  // what the owner should do, on the welcome
   Tile tiles[kTiles];
   uint8_t trend[kTrend];  // the last drives' smoothness, the newest last; 0: none
   Cell cells[kCells];
   struct {
     JournalRow rows[kJournalInSight];
     size_t first, count, total;
-    char full[160];  // the one in focus
+    char full[160], when[24];  // the one in focus
   } journal;
 };
 

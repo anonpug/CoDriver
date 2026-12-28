@@ -14,7 +14,8 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## What it does
 
-- **1,098 recorded lines**: 531 regular ones, with rare ones, some for holidays and jokes about BMWs, and 567 for adults (below).
+- **1,104 recorded lines**: 535 regular ones, with rare ones, some for holidays and jokes about BMWs, and 569 for adults (below).
+- **A welcome** the first time you open CoDriver: he introduces himself, which also tests the sound, and tells you which setting he needs.
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
 - **Mood**, in NBT Manager's settings for CoDriver: cheeky, hyped or calm.
@@ -25,22 +26,22 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 - **Last drive** shows its smoothness, hardest corner, top revs, time, firm corners and big stops, and how smooth the drives before were.
 - **BACK works as in iDrive:** a press goes back a page, and from the first page it leaves CoDriver. He keeps talking in the background.
 - **Nothing is locked while you drive:** every button and page works. Keep your eyes on the road and leave the reading for when you are parked.
-- **His words** are large on the screen while he talks, beside the oil, engine, fuel and outside temperature.
+- **On the screen** he sits in his helmet and says his lines in a speech bubble, above the oil, engine, fuel and outside temperature. His eyes are shut while he is quiet.
 - **Talk about my driving**, in the same settings: normal, often, rarely, warnings only, or off. Warnings are cold oil, a hot engine, hot oil, low fuel and ice.
 - **Start with the car**, in the same place, has him on every drive. Without it he starts when you open CoDriver.
 
 ## Status
 
-This is version 0.1.1, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and has not been tried in a car itself. Its owner has driven with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
+This is version 0.1.2, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and has not been tried in a car itself. Its owner has driven with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
 
 **Not confirmed yet:** how he gets along with your real navigation and phone calls, and the other readings. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
 
 ## Install
 
-It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.1.1.nbt`. It is not in the NBTFoundry catalog yet.
+It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.1.2.nbt`. It is not in the NBTFoundry catalog yet.
 
 1. While parked, open **More → Downloads** in NBT Manager's phone app, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk.
-2. Open **CoDriver** from **App Manager**, play some music and press **Hear a line**.
+2. Open **CoDriver** from **App Manager**, play some music and listen to him introduce himself. Heard nothing? Turn the volume up while he talks.
 3. Turn on **Start with the car** for CoDriver in NBT Manager.
 
 Then:

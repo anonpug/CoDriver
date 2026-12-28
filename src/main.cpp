@@ -32,6 +32,7 @@ const uint64_t kLaterMs = 30000;
 const uint64_t kPatienceMs = 20000;  // longer than any line and its answer
 const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
 const uint64_t kCoveredMs = 2000;  // no turn of the loop takes this long by itself
+const uint64_t kBreathMs = 800;
 const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
 /* A firm press of BACK. The SDK's Nav takes a press of up to 0.4 s as BACK and
@@ -137,16 +138,21 @@ class Screen {
   Screen(nbt::app::Lifecycle& lifecycle, nbt::ui::Window& window, Car& car, const Link& link)
       : lifecycle_(lifecycle), window_(window), car_(car), link_(link), background_(link),
         speaker_(link, "words-screen", "words"), waiting_(kCueCount), waiting_since_(0), place_(kHomeLayout),
-        next_cue_(kStart), journal_at_(0), drive_at_(0), has_drive_(false), said_(), slots_(0) {
+        next_cue_(kStart), step_(kSteps), step_at_(0), journal_at_(0), drive_at_(0), has_drive_(false), said_(), slots_(0) {
     journal_.count = 0;
     for (int i = 0; i < kLayouts; ++i) focus_[i] = 0;
+    Pair seen;
+    if (link.is_open() && !link.get("welcome", &seen) && !link.unreadable("welcome")) {
+      place_ = kWelcomeLayout;
+      step_ = 0;
+    }
   }
   void fill(uint64_t now);
   void draw(uint64_t now) { window_.show(page_, now); }
   void run();
 
  private:
-  enum { kLayouts = kJournalLayout + 1 };
+  enum { kLayouts = kWelcomeLayout + 1, kSteps = 2 };
   void go(Layout place) {
     place_ = place;
     if (place != kHomeLayout) focus_[place] = 0;
@@ -155,6 +161,12 @@ class Screen {
   /* From the home page BACK leaves the program. What he is saying still plays
    * to its end: the mixer has the whole line. */
   void back() {
+    if (place_ == kWelcomeLayout) {  // seen, or skipped
+      const Pair seen = {1, 0, 0};
+      if (!link_.put("welcome", seen)) log_info("the welcome will come again");
+      waiting_ = kCueCount;
+      focus_[kHomeLayout] = kHomeHear;  // a second press too many must not make him quiet
+    }
     if (place_ == kHomeLayout) {
       log_info("BACK: closing");
       lifecycle_.request_stop();
@@ -177,6 +189,7 @@ class Screen {
     waiting_since_ = now;
   }
   void say_waiting(uint64_t now);
+  void welcome(uint64_t now);
 
   nbt::app::Lifecycle& lifecycle_;
   nbt::ui::Window& window_;
@@ -188,6 +201,8 @@ class Screen {
   uint64_t waiting_since_;
   Layout place_;
   int next_cue_;
+  int step_;  // which of the welcome's lines comes next; kSteps: none
+  uint64_t step_at_;
   uint64_t journal_at_, drive_at_;
   bool has_drive_;
   Memory memory_;
@@ -259,6 +274,9 @@ void Screen::fill(uint64_t now) {
     if (place_ == kTestLayout) {
       slots = kTestButtons;
       view_test(s, page_.focus, &view_);
+    } else if (place_ == kWelcomeLayout) {
+      slots = kWelcomeButtons;
+      view_welcome(s, page_.focus, &view_);
     } else {
       slots = kHomeButtons;
       view_home(s, page_.focus, &view_);
@@ -274,8 +292,10 @@ void Screen::fill(uint64_t now) {
 }
 
 void Screen::choose(size_t slot, uint64_t now) {
-  if (place_ == kDriveLayout) {
+  if (place_ == kDriveLayout || (place_ == kWelcomeLayout && slot == kWelcomeDone)) {
     back();
+  } else if (place_ == kWelcomeLayout) {
+    if (waiting_ == kCueCount && !speaker_.busy()) step_ = 0;
   } else if (place_ == kHomeLayout) {
     if (slot == kHomeQuiet) {
       if (!background_.there()) return;
@@ -310,17 +330,27 @@ void Screen::say_waiting(uint64_t now) {
   set_manner();
   if (speaker_.say(waiting_, now)) {
     // Round the cues, so that every line is heard in the end.
-    if (waiting_ != kRadioCheck && ++next_cue_ == kCueCount) next_cue_ = kStart;
+    if (waiting_ > kWelcomeStart && ++next_cue_ == kCueCount) next_cue_ = kStart;
     waiting_ = kCueCount;
   } else if (now - waiting_since_ >= kPatienceMs) {
     waiting_ = kCueCount;  // the screen was paused meanwhile: nobody waits for it now
   }
 }
 
+/* The first time: he says who he is and what he needs, with a breath between. */
+void Screen::welcome(uint64_t now) {
+  if (place_ != kWelcomeLayout || step_ >= kSteps || speaker_.busy() || waiting_ != kCueCount || now < step_at_) return;
+  ask(step_ ? kWelcomeStart : kWelcome, now);
+  ++step_;
+}
+
 void Screen::run() {
   FirmBack firm(window_.nav());
   window_.observe(&firm);
   uint64_t last = 0;
+  step_at_ = monotonic_ms() + kBreathMs;
+  // He starts by himself only where he may talk.
+  if (talk_from(lifecycle_.settings().get("talk", "normal")) == kTalkOff) step_ = kSteps;
   while (!lifecycle_.stopping()) {
     const uint64_t now = monotonic_ms();
     firm.at(now);
@@ -345,8 +375,10 @@ void Screen::run() {
     // The screen was covered, and the program paused: that line was for then.
     if (last && now - last >= kCoveredMs) waiting_ = kCueCount;
     last = now;
+    welcome(now);
     say_waiting(now);
     if (speaker_.pump(now)) {
+      step_at_ = now + kBreathMs;
       char line[192];
       snprintf(line, sizeof(line), "Screen, %s: \"%s\"", spoken_text(speaker_.last()), speaker_.words());
       link_.note(line);

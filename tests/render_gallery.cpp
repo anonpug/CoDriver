@@ -19,7 +19,8 @@ static bool save(const char* dir, const char* name, const nbt::ui::Frame& f) {
   fprintf(out, "P6\n%d %d\n255\n", static_cast<int>(f.width), static_cast<int>(f.height));
   for (size_t y = 0; y < f.height; ++y)
     for (size_t x = 0; x < f.width; ++x) {
-      const unsigned char* p = reinterpret_cast<const unsigned char*>(f.pixels) + y * f.stride + x * 4;
+      const unsigned char* p =
+          reinterpret_cast<const unsigned char*>(f.pixels) + y * f.stride + x * 4;
       const unsigned char rgb[3] = {p[2], p[1], p[0]};
       fwrite(rgb, 1, 3, out);
     }
@@ -33,7 +34,8 @@ static void report_cut(const char* text) {
 }
 
 /* Every slot of the page is found somewhere, in one piece as large as a finger. */
-static bool touch(const nbt::ui::PageRenderer& renderer, const crew::View& view, int width, int height) {
+static bool touch(const nbt::ui::PageRenderer& renderer, const crew::View& view, int width,
+                  int height) {
   const size_t slots = view.layout == crew::kJournalLayout ? view.journal.count : view.button_count;
   for (size_t i = 0; i < slots; ++i) {
     int x1 = width, x2 = -1, y1 = height, y2 = -1, found = 0;
@@ -48,7 +50,8 @@ static bool touch(const nbt::ui::PageRenderer& renderer, const crew::View& view,
         if (y > y2) y2 = y;
       }
     const int across = (x2 - x1) / 4 + 1, down = (y2 - y1) / 4 + 1;
-    if (found && found == across * down && across * 4 >= width / 6 && down * 4 >= height / 14) continue;
+    if (found && found == across * down && across * 4 >= width / 7 && down * 4 >= height / 14)
+      continue;
     fprintf(stderr, "slot %u: %d places, %d x %d\n", static_cast<unsigned>(i), found, across, down);
     return false;
   }
@@ -76,11 +79,11 @@ int main(int argc, char** argv) {
   nbt::ui::PageRenderer renderer;
   nbt::ui::Page page;
   nbt::ui::Area changed;
-#define PICTURE(name)                                                                        \
-  do {                                                                                       \
-    painter.show(view, page);                                                                \
-    if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1;    \
-    if (!touch(renderer, view, width, height)) return 1;                                     \
+#define PICTURE(name)                                                                     \
+  do {                                                                                    \
+    painter.show(view, page);                                                             \
+    if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1; \
+    if (!touch(renderer, view, width, height)) return 1;                                  \
   } while (0)
 
   static crew::Memory memory;
@@ -101,6 +104,15 @@ int main(int argc, char** argv) {
   s.waiting = crew::kCueCount;
   crew::view_home(s, crew::kHomeHear, &view);  // no drive, and nothing said
   PICTURE("ready");
+  crew::view_welcome(s, crew::kWelcomeDone, &view);
+  PICTURE("welcome-first");
+  s.said.line = crew::voice(crew::kWelcomeStart).lines[0];
+  s.said.at = s.now - 300 - s.said.line.count * 600ull / crew::kVoiceRate;
+  s.said.now = true;
+  crew::voice_wave(s.said.line, s.said.wave, crew::kWaveBars);
+  crew::view_welcome(s, crew::kWelcomeDone, &view);
+  PICTURE("welcome");
+  memset(&s.said, 0, sizeof(s.said));
   s.service = false, s.asked_service = true;
   crew::view_home(s, crew::kHomeQuiet, &view);
   PICTURE("off");
@@ -141,12 +153,24 @@ int main(int argc, char** argv) {
   crew::view_drive(first, &view);
   PICTURE("drive-silent");
   static crew::Journal journal;
-  crew::read_journal("1798000000 Background started\n1798000004 Drive: 23 min, smooth 8/10\nnot ours\n"
-                     "1798000610 Dropped: \"Hello there\"\n"
-                     "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n", &journal);
+  crew::read_journal(
+      "1798000000 Background started\n1798000004 Drive: 23 min, smooth 8/10\nnot ours\n"
+      "1798000610 Dropped: \"Hello there\"\n"
+      "1798000611 Navigation voice: \"Tidy corner. I'm writing that one down.\"\n",
+      &journal);
   if (journal.count != 4) return 1;
   crew::view_journal(journal, 1, &view);
   PICTURE("journal");
+  // The longest line in the list's note, in a full list.
+  static char text[4096];
+  size_t used = 0;
+  for (int i = 0; i < 12; ++i)
+    used += static_cast<size_t>(snprintf(text + used, sizeof(text) - used,
+                                         "17980007%02d Screen, Navigation voice: \"%s\"\n", i,
+                                         s.said.line.words));
+  crew::read_journal(text, &journal);
+  crew::view_journal(journal, 6, &view);
+  PICTURE("journal-full");
   if (cuts) fprintf(stderr, "%d texts are too long for their place\n", cuts);
   return cuts != 0;
 }

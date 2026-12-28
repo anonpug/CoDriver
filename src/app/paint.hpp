@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-/* Draws a View in the look of MEthanol and GarageBook: dark panels, BMW
- * orange, a blue cursor, on a layout of 1280 x 480 scaled to the screen. */
+/* Draws a View: the co-driver in his helmet with a speech bubble, dark cards,
+ * BMW orange, a blue ring for the cursor, on a layout of 1280 x 480 scaled to
+ * the screen. */
 #ifndef CREW_APP_PAINT_HPP
 #define CREW_APP_PAINT_HPP
 
@@ -28,7 +29,7 @@ class Painter {
   static int touched(void* self, int x, int y);
 
   const View* view_;
-  int width_, height_;
+  int width_, height_, level_;  // the last: the dial's, of 1000
   nbt::ui::Custom custom_;
 };
 
