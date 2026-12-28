@@ -33,13 +33,25 @@ Project|anonpug CoDriver
 --property
 Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 --text
-A rally co-driver with opinions about your launches, braking, corners, traffic and cold oil.
+A rally co-driver who talks over your music about how you drive. "Lovely line! I barely spilled my tea! Barely!"
 --text=
 --text
-It keeps talking while maps or music are on the screen. Turn on Start with the car to have it on every drive.
+He comments on launches, big stops, corners, traffic and parking, and speaks up about cold or hot oil, low fuel and ice.
+--text
+When you park he scores how smooth the drive was, out of ten.
 --text=
 --text
-It knows nothing about the road ahead: never drive by what it says.
+535 recorded lines in English: cheeky, hyped or calm. 18+ lines (swearing, sex jokes) stay off unless you turn them on.
+--text
+Turn on Start with the car to have him on every drive, also with maps or music on the screen.
+--text=
+--text
+He uses the navigation voice: check on your first drive that directions and calls stay clear.
+--text
+He knows nothing about the road ahead. Never drive by what he says.
+--text=
+--text
+Pictures, source and licences: https://github.com/anonpug/CoDriver
 --icon
 release/icon.png
 --name

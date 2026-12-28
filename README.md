@@ -6,9 +6,12 @@ A rally co-driver for your BMW. He talks over your music about how you drive: la
 
 He knows nothing about the road ahead, so he only comments on what has just happened. **Never drive by what he says.**
 
-![The main screen with example values](docs/assets/main.png)
+![He says a line in his speech bubble, above the oil, engine, fuel and outside temperature](docs/assets/main.png)
 
-![The last drive with example values](docs/assets/drive.png)
+| | |
+| --- | --- |
+| ![High revs on cold oil: he says so, and the readings are blue](docs/assets/cold.png)<br>**Cold oil, high revs.** He says so, and the readings stay blue until they are warm. | ![The last drive: smoothness, hardest corner, top revs, time, firm corners and big stops](docs/assets/drive.png)<br>**Last drive.** How smooth it was, with the drives before. |
+| ![Quiet: his eyes are shut and Talk again is lit](docs/assets/quiet.png)<br>**Quiet.** One press, and he says nothing until you park. | ![The welcome: he introduces himself and asks for Start with the car](docs/assets/welcome.png)<br>**The first time.** He introduces himself, which tests the sound. |
 
 *Pictures of the screens with example values, not in-car photos.*
 
