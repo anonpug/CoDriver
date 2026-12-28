@@ -17,7 +17,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## What it does
 
-- **1,104 recorded lines**: 535 regular ones, with rare ones, some for holidays and jokes about BMWs, and 569 for adults (below).
+- **1,104 lines in a computer voice**: 535 regular ones, with rare ones, some for holidays and jokes about BMWs, and 569 for adults (below).
 - **A welcome** the first time you open CoDriver: he introduces himself, which also tests the sound, and tells you which setting he needs.
 - **A stage report when you park:** how smooth the drive was, out of ten, and what he thinks of it. Hard stops, launches and big corners cost points; speed has no part in it.
 - **He remembers your drives:** whether this one was smoother, how long you were away, and your tenth, fiftieth and hundredth.
