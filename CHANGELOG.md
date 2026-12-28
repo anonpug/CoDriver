@@ -10,7 +10,8 @@ Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were c
 - Last drive has its smoothness as a dial, with the drives before under it.
 - The Journal shows two more lines at a time, with the whole of the chosen one beside the list.
 - Talk again is lit while he is quiet, so that you see why he says nothing.
-- What he says and when, the settings and the buttons stayed as they were.
+- A welcome the first time the app is opened (once after this update too): he introduces himself, which tests the sound, and asks for Start with the car. Six new lines.
+- The other lines and when he says them, the settings and the buttons stayed as they were.
 
 ## 0.1.1
 

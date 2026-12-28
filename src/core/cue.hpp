@@ -9,6 +9,8 @@ namespace crew {
 enum Cue {
   kRadioCheck,
   kBackground,
+  kWelcome,  // the first time the app is opened: who he is...
+  kWelcomeStart,  // ...and the setting he needs
   // Moments: said at once or not at all.
   kStart,
   kMorningStart,

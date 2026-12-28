@@ -12,7 +12,7 @@
 
 namespace crew {
 
-enum Layout { kHomeLayout, kDriveLayout, kTestLayout, kJournalLayout };
+enum Layout { kHomeLayout, kDriveLayout, kTestLayout, kJournalLayout, kWelcomeLayout };
 enum Face { kReadyFace, kTalkingFace, kQuietFace, kOffFace };  // the co-driver's
 enum Tone { kPlain, kMuted, kAccent, kGood, kCold, kWarn, kHot };
 
@@ -66,6 +66,7 @@ struct View {
     Gauge gauges[kGauges];
     uint8_t played;  // the last, as it changes often: bars of the wave; all, once it is said
   } home;
+  char steps[2][96];  // what the owner should do, on the welcome
   Tile tiles[kTiles];
   uint8_t trend[kTrend];  // the last drives' smoothness, the newest last; 0: none
   Cell cells[kCells];

@@ -37,7 +37,8 @@ Box share(int x, int y, int w, int h, int i, int count) {
 /* The last drive's is beside its dial. */
 Box button(const View& v, size_t i) {
   const int x = v.layout == kDriveLayout ? 370 : 36;
-  return share(x, 366, 1244 - x, 58, static_cast<int>(i), kButtons);
+  return share(x, 366, 1244 - x, 58, static_cast<int>(i),
+               v.layout == kWelcomeLayout ? 2 : kButtons);
 }
 Box journal_row(size_t i) {
   // The kit hands on no touch above its Custom, which begins at about 96.
@@ -432,7 +433,8 @@ void dial(Canvas& c, const int* level, uint32_t ink, const char* name) {
   c.text(kDial.x + 20, kDial.y + 203, kDial.w - 40, name, kGrey, c.fonts.line, kCenter);
 }
 
-void draw_home(Canvas& c, const View& v) {
+/* He, and what he says. */
+void draw_him(Canvas& c, const View& v) {
   const Fonts& f = c.fonts;
   // He, and what there is to say about him.
   const Box face = {kHim.x + (kHim.w - 160) / 2, 60, 160, 160};
@@ -460,7 +462,11 @@ void draw_home(Canvas& c, const View& v) {
   c.text(kWords.x + kWords.w - 214, 246, 190, v.home.when, kGrey, f.line, kRight);
   const Box wave = {kWords.x + 230, 220, kWords.w - 460, 50};
   c.art(wave, paint_wave, &v, false);
+}
 
+void draw_home(Canvas& c, const View& v) {
+  const Fonts& f = c.fonts;
+  draw_him(c, v);
   // What he watches.
   for (int i = 0; i < kGauges; ++i) {
     const Gauge& g = v.home.gauges[i];
@@ -473,6 +479,18 @@ void draw_home(Canvas& c, const View& v) {
     c.text(b.x + 16 + name, b.y + 27, b.w - 32 - name, g.value, g.tone == kGood ? kWhite : ink,
            c.fitting(g.value, b.w - 32 - name, f.item, f.line), kRight);
     c.bar(b.x + 16, b.y + 51, b.w - 32, g.level, ink);
+  }
+}
+
+void draw_welcome(Canvas& c, const View& v) {
+  draw_him(c, v);
+  const Box b = {36, 286, 1208, 70};
+  c.card(b);
+  for (int i = 0; i < 2; ++i) {
+    const int y = b.y + 19 + 32 * i;
+    const char number[2] = {static_cast<char>('1' + i), 0};
+    c.text(b.x + 20, y, 24, number, kOrange, c.fonts.line, kLeft);
+    c.text(b.x + 52, y, b.w - 72, v.steps[i], kWhite, c.fonts.line, kLeft);
   }
 }
 
@@ -603,6 +621,9 @@ int Painter::draw(void* self, const nbt::ui::DrawContext& where) {
   switch (v.layout) {
     case kHomeLayout:
       draw_home(c, v);
+      break;
+    case kWelcomeLayout:
+      draw_welcome(c, v);
       break;
     case kDriveLayout:
       draw_drive(c, v, &p.level_);

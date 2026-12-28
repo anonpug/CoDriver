@@ -167,6 +167,27 @@ void view_home(const Shown& s, size_t focus, View* v) {
   put(v->keys, "BACK: close");
 }
 
+void view_welcome(const Shown& s, size_t focus, View* v) {
+  begin(v, kWelcomeLayout, "Welcome to CoDriver", focus);
+  if (s.said.now) {
+    put(v->status, "Talking");
+    v->status_tone = kAccent;
+  }
+  put_words(s, v);
+  if (!s.said.line.words) {
+    put(v->home.words, "Welcome aboard");
+    v->home.hint[0] = 0;
+  }
+  // He is awake here, whatever the background does.
+  if (!s.said.now) v->home.face = kReadyFace;
+  put(v->steps[0], "Heard nothing? Turn the volume up while he talks.");
+  put(v->steps[1], "Turn on Start with the car in NBT Manager, or he sleeps through your drives.");
+  add_button(v, "Let's go");
+  add_button(v, "Say it again");
+  put(v->footer, "He only knows what has happened: never drive by his words");
+  put(v->keys, "BACK: skip");
+}
+
 void view_test(const Shown& s, size_t focus, View* v) {
   begin(v, kTestLayout, "Car test", focus);
   // How the radio check went, and nothing else: it is what the test asks.

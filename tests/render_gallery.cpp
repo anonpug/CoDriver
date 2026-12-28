@@ -104,6 +104,15 @@ int main(int argc, char** argv) {
   s.waiting = crew::kCueCount;
   crew::view_home(s, crew::kHomeHear, &view);  // no drive, and nothing said
   PICTURE("ready");
+  crew::view_welcome(s, crew::kWelcomeDone, &view);
+  PICTURE("welcome-first");
+  s.said.line = crew::voice(crew::kWelcomeStart).lines[0];
+  s.said.at = s.now - 300 - s.said.line.count * 600ull / crew::kVoiceRate;
+  s.said.now = true;
+  crew::voice_wave(s.said.line, s.said.wave, crew::kWaveBars);
+  crew::view_welcome(s, crew::kWelcomeDone, &view);
+  PICTURE("welcome");
+  memset(&s.said, 0, sizeof(s.said));
   s.service = false, s.asked_service = true;
   crew::view_home(s, crew::kHomeQuiet, &view);
   PICTURE("off");

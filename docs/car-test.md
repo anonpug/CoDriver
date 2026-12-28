@@ -3,7 +3,7 @@
 
 You need the signed `codriver-0.1.2.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
 
-**Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk. Open **CoDriver** from **App Manager**.
+**Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk. Open **CoDriver** from **App Manager**. The first time he introduces himself and asks for **Start with the car**: did you hear both sentences? **Let's go** takes you to the first page, and the welcome does not come back.
 
 ## A. The speakers
 

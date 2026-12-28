@@ -13,6 +13,8 @@
  *   words-screen    the same of the screen
  *   drives          the numbers of the last drives (Memory), of the service
  *   turns           the last line said of each cue, of the service
+ *   welcome         there once the owner has seen the first page of all, of the
+ *                   screen
  *   journal         what the service saw and said, a line each:
  *                   "<seconds since 1970> <text>"
  *   journal-screen  the same of the screen
@@ -42,6 +44,7 @@ class Link {
   Link() : journal_("journal") { dir_[0] = 0; }
   /* `screen`: this is the screen's process, not the service. */
   bool open(const char* data_dir, bool screen);
+  bool is_open() const { return dir_[0] != 0; }
   bool put(const char* name, const Pair& pair) const;
   bool get(const char* name, Pair* pair) const;
   /* A file that is there and cannot be read: nobody knows what it says. */
