@@ -3,6 +3,15 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 0.1.2
+
+- New look, built around him: he sits on the first page in his helmet and says his lines in a speech bubble. His eyes are shut while he is quiet, and the helmet is grey when he isn't running.
+- His words are larger, the bubble lights up while he talks, and all buttons are larger.
+- Last drive has its smoothness as a dial, with the drives before under it.
+- The Journal shows two more lines at a time, with the whole of the chosen one beside the list.
+- Talk again is lit while he is quiet, so that you see why he says nothing.
+- What he says and when, the settings and the buttons stayed as they were.
+
 ## 0.1.1
 
 - 263 more 18+ lines, 567 in all, in every situation he comments on. The regular lines and all else stay as they were.

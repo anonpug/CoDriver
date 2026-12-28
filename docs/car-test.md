@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # The test in the car
 
-You need the signed `codriver-0.1.1.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
+You need the signed `codriver-0.1.2.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
 
 **Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk. Open **CoDriver** from **App Manager**.
 
