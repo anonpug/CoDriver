@@ -3,6 +3,11 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 1.0.0
+
+- The first version for the NBTFoundry catalog. The app is the same as 0.1.2.
+- Confirmed in the same car with 0.1.2: it starts up normally, one press of BACK leaves it, the favorite keys keep working, and he gets along with navigation and phone calls.
+
 ## 0.1.2
 
 - New look, built around him: he sits on the first page in his helmet and says his lines in a speech bubble. His eyes are shut while he is quiet, and the helmet is grey when he isn't running.

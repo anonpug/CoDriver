@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-# The test in the car
+# Check it in your car
 
-You need the signed `codriver-0.1.2.nbt` on your phone and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
+You need CoDriver installed ([how](../README.md#install)) and NBT Manager's phone app paired with the car. Do parts A to C parked, so that you can read the screen. Start with a cold engine if you can.
 
-**Install:** in the phone app, open **More → Downloads**, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk. Open **CoDriver** from **App Manager**. The first time he introduces himself and asks for **Start with the car**: did you hear both sentences? **Let's go** takes you to the first page, and the welcome does not come back.
+**First:** open **CoDriver** from **App Manager**. The first time he introduces himself and asks for **Start with the car**: did you hear both sentences? **Let's go** takes you to the first page, and the welcome does not come back.
 
 ## A. The speakers
 
@@ -41,8 +41,6 @@ He keeps at least 25 seconds between remarks (8 when set to often, 90 when set t
 
 With a passenger, also try his manners: does he wait for or talk over the car's own navigation, a phone call and the parking sounds? The app cannot see any of them.
 
-## Send back
+## If something is off
 
-A photo of **Car test** and one of its **Journal**. That page lists every line he said and how the car played it. The line starting with **Drive** is written when you park (after a drive of under three minutes: a minute later). It has the strongest side pull and steering of the trip, which tells us whether the corner limits fit your car and, later, which way is left. The **Drive mode** and **Stability** lines show the car's own numbers for them; if you changed the mode, tell me which ones you used, in order.
-
-To remove the test, uninstall CoDriver in App Manager.
+Open an issue in this project, with a photo of **Car test** and one of its **Journal**. That page lists every line he said and how the car played it. The line starting with **Drive** is written when you park (after a drive of under three minutes: a minute later). It has the strongest side pull and steering of the trip, which shows whether the corner limits fit your car. The **Drive mode** and **Stability** lines show the car's own numbers for them.

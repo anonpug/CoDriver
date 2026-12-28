@@ -36,10 +36,10 @@ Licence|MPL-2.0; LVGL MIT; Montserrat, Noto Sans CJK OFL-1.1
 A rally co-driver with opinions about your launches, braking, corners, traffic and cold oil.
 --text=
 --text
-It is meant to keep talking while maps or music are on the screen. Turn on Start with the car to have it on every drive.
+It keeps talking while maps or music are on the screen. Turn on Start with the car to have it on every drive.
 --text=
 --text
-Early test version. It knows nothing about the road ahead: never drive by what it says.
+It knows nothing about the road ahead: never drive by what it says.
 --icon
 release/icon.png
 --name

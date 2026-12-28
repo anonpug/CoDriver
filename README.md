@@ -32,21 +32,21 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 0.1.2, an early test version ([what changed](CHANGELOG.md)). It passes its tests on a computer, with simulated drives, and has not been tried in a car itself. Its owner has driven with version 0.0.7 in one car, where the temperatures and the fuel level are right and he is heard to the end of every line.
+This is version 1.0.0 ([what changed](CHANGELOG.md)). Its owner drives with it in one car, a 2017 340i with NBT Evo. There he is heard to the end of every line, keeps talking over maps and music, gets along with the car's navigation and phone calls, and shows the right temperatures and fuel level.
 
-**Not confirmed yet:** how he gets along with your real navigation and phone calls, and the other readings. He uses the navigation voice, so check that those stay clear before you rely on them. His warnings do not replace the car's own.
+**Your car may differ.** He uses the navigation voice and can't tell when the car's own directions or a call are on, so check on your first drive that those stay clear. Readings your car doesn't give, such as the drive mode, only cost him a few remarks. His warnings do not replace the car's own.
 
 ## Install
 
-It needs NBT Manager on an NBT Evo head unit, and a signed `codriver-0.1.2.nbt`. It is not in the NBTFoundry catalog yet.
+It needs NBT Manager on an NBT Evo head unit.
 
-1. While parked, open **More → Downloads** in NBT Manager's phone app, pick the file and approve it on iDrive. Allow car data. If you have **Crew Chief**, its old name, uninstall that first, or both will talk.
+1. While parked, open **Apps** in NBT Manager's phone app, choose CoDriver and approve it on iDrive. Allow car data. Not listed there? Then it is not in the NBTFoundry catalog yet, and you can [build it](docs/development.md) with your own key.
 2. Open **CoDriver** from **App Manager**, play some music and listen to him introduce himself. Heard nothing? Turn the volume up while he talks.
 3. Turn on **Start with the car** for CoDriver in NBT Manager.
 
 Then:
 
-- **[Do the test in the car](docs/car-test.md)** (10 minutes parked, then a normal drive)
+- [Check the sound and the readings in your car](docs/car-test.md) (10 minutes parked, then a normal drive)
 - [Everything he can say](assets/voice/lines.txt)
 - [Build it](docs/development.md)
 
