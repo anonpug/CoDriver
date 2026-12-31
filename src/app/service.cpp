@@ -101,8 +101,8 @@ class History {
   uint64_t tried_at_;
 };
 
-const char* state_text(Talk talk, bool quiet) {
-  return talk == kTalkOff ? "Talk is off in the settings" : quiet ? "Quiet until you park" : talk == kTalkWarnings ? "Warnings only" : "Listening";
+const char* state_text(Talk talk, bool car, bool quiet) {
+  return talk == kTalkOff ? "Talk is off in the settings" : !car ? "No car data: he can't comment on your driving" : quiet ? "Quiet until you park" : talk == kTalkWarnings ? "Warnings only" : "Listening";
 }
 
 }  // namespace
@@ -206,7 +206,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       talk = take_settings(lifecycle, codriver, speaker);
       phone->renew();
     }
-    phone->update(*memory, link, state_text(talk, codriver.quiet()), now);
+    phone->update(*memory, link, state_text(talk, car.granted(), codriver.quiet()), now);
     const timespec rest = {0, (speaker.busy() ? 50 : 100) * 1000000L};
     nanosleep(&rest, NULL);
   }

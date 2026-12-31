@@ -37,8 +37,7 @@ Box share(int x, int y, int w, int h, int i, int count) {
 /* The last drive's is beside its dial. */
 Box button(const View& v, size_t i) {
   const int x = v.layout == kDriveLayout ? 370 : 36;
-  return share(x, 366, 1244 - x, 58, static_cast<int>(i),
-               v.layout == kWelcomeLayout ? 2 : kButtons);
+  return share(x, 366, 1244 - x, 58, static_cast<int>(i), static_cast<int>(v.button_count));
 }
 Box journal_row(size_t i) {
   // The kit hands on no touch above its Custom, which begins at about 96.
@@ -476,8 +475,9 @@ void draw_home(Canvas& c, const View& v) {
         g.tone == kGood ? kOrange : color(g.tone);  // orange as long as all is well
     const int name = c.width(g.name, f.line) + 8;
     c.text(b.x + 16, b.y + 27, name, g.name, kGrey, f.line, kLeft);
+    const bool number = g.value[0] <= '9';  // or a word instead of one: small
     c.text(b.x + 16 + name, b.y + 27, b.w - 32 - name, g.value, g.tone == kGood ? kWhite : ink,
-           c.fitting(g.value, b.w - 32 - name, f.item, f.line), kRight);
+           number ? c.fitting(g.value, b.w - 32 - name, f.item, f.line) : f.line, kRight);
     c.bar(b.x + 16, b.y + 51, b.w - 32, g.level, ink);
   }
 }

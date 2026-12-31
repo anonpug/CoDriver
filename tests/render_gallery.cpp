@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /* The pages as pictures: render_gallery <folder> [<width> <height>]. Fails when
- * a text does not fit, or a finger on a button does not find it. */
+ * a text does not fit, a finger on a button does not find it, or a page drawn
+ * over the one before is not what it is when drawn anew. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +59,19 @@ static bool touch(const nbt::ui::PageRenderer& renderer, const crew::View& view,
   return true;
 }
 
+static bool as_anew(const nbt::ui::Page& page, const nbt::ui::Frame& shown) {
+  static unsigned char pixels[1920 * 1080 * 4];
+  nbt::ui::Frame frame = shown;
+  frame.pixels = reinterpret_cast<decltype(frame.pixels)>(pixels);
+  nbt::ui::PageRenderer renderer;
+  nbt::ui::Area changed;
+  const bool same = renderer.render(page, frame, &changed) &&
+                    !memcmp(pixels, shown.pixels, frame.stride * frame.height);
+  renderer.release();
+  if (!same) fprintf(stderr, "the page is not drawn as it is anew\n");
+  return same;
+}
+
 int main(int argc, char** argv) {
   if (argc != 2 && argc != 4) return 2;
   const int width = argc == 4 ? atoi(argv[2]) : 1280, height = argc == 4 ? atoi(argv[3]) : 480;
@@ -83,6 +97,7 @@ int main(int argc, char** argv) {
   do {                                                                                    \
     painter.show(view, page);                                                             \
     if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1; \
+    if (!as_anew(page, frame)) return 1;                                                  \
     if (!touch(renderer, view, width, height)) return 1;                                  \
   } while (0)
 
@@ -117,6 +132,15 @@ int main(int argc, char** argv) {
   crew::view_home(s, crew::kHomeQuiet, &view);
   PICTURE("off");
   s.service = true;
+  s.talk = crew::kTalkOff;
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("talk-off");
+  s.talk = crew::kTalkNormal;
+  static const crew::Car without;  // car data
+  s.car = &without;
+  crew::view_home(s, crew::kHomeQuiet, &view);
+  PICTURE("no-data");
+  s.car = &car;
   s.drive = &drive;
   // In the middle of a sentence.
   s.said.line = crew::voice(crew::kCorner).lines[0];
@@ -125,6 +149,10 @@ int main(int argc, char** argv) {
   crew::voice_wave(s.said.line, s.said.wave, crew::kWaveBars);
   crew::view_home(s, crew::kHomeQuiet, &view);
   PICTURE("main");
+  // He talks on: only the wave is drawn again.
+  view.home.played = static_cast<uint8_t>(view.home.played + 3);
+  painter.show(view, page);
+  if (!renderer.render(page, frame, &changed) || !as_anew(page, frame)) return 1;
   // Every line fits, and the longest has its picture.
   s.said.now = false;
   s.quiet = true;
