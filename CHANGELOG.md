@@ -3,6 +3,19 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 1.0.2
+
+- Built on NBT App SDK 0.29.2 (1.0.0 had 0.24.1). Tested on a desktop; the checks in the car were with 0.1.2, which 1.0.0 is.
+- Fixed: a finger that stayed on a button for a second or longer did nothing. Now it presses it.
+- Fixed: "Talk in 30 s" counted down although he wasn't running and nobody would talk. It is grey then, and says why.
+- When NBT Manager gives him no car data, the first page and the phone page say so instead of "Listening".
+- With Talk off, the first page says why he is silent. Quiet is grey when there is nothing to make quiet.
+- The first page says "Last said" instead of "Just said", with the time beside it.
+- Last drive's Back is as wide as the numbers above it.
+- His lines and when he says them, the settings and what he remembers are the same as before.
+
+1.0.1 was a test build and was not released.
+
 ## 1.0.0
 
 - The first version for the NBTFoundry catalog. The app is the same as 0.1.2.

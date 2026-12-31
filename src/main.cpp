@@ -35,27 +35,19 @@ const uint64_t kCoveredMs = 2000;  // no turn of the loop takes this long by its
 const uint64_t kBreathMs = 800;
 const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
-/* A firm press of BACK. The SDK's Nav takes a press of up to 0.4 s as BACK and
- * a hold of 1.4 s as the end, and ignores what lies between. */
-class FirmBack : public nbt::ui::InputObserver {
+/* The controller's link lost while BACK is down: all its keys read as up then,
+ * but nobody let go of one. The Nav, which sees each state after this, would
+ * take that for a press of BACK. */
+class LostLink : public nbt::ui::InputObserver {
  public:
-  explicit FirmBack(nbt::ui::Nav& nav) : nav_(nav), now_(0), since_(0), down_(false) {}
-  void at(uint64_t now) { now_ = now; }  // before Window::poll, with the same time
+  explicit LostLink(nbt::ui::Nav& nav) : nav_(nav), down_(false) {}
   void on_controller(const nbt_controller_wire_state& state, const nbt::controller::Event&) override {
-    const bool down = (state.keys & NBT_CONTROLLER_BACK) != 0;
-    if (down && !down_) since_ = now_;
-    // Longer than NBT Manager's own way out, 2 s: the screen was paused meanwhile.
-    // Without the controller's link all keys are up, and nobody let go of one.
-    if (!down && down_ && state.connected && now_ - since_ >= kTapMs && now_ - since_ < kPausedMs) {
-      nav_.push(nbt::ui::kNavBack);
-    }
-    down_ = down;
+    if (down_ && !state.connected) nav_.drop();
+    down_ = (state.keys & NBT_CONTROLLER_BACK) != 0;
   }
 
  private:
-  enum { kTapMs = 400, kPausedMs = 2000 };
   nbt::ui::Nav& nav_;
-  uint64_t now_, since_;
   bool down_;
 };
 
@@ -77,28 +69,25 @@ class Background {
     asked_ = now;
   }
   void look(uint64_t now, bool talk_off) {
-    if (speak_at_ && (talk_off || now >= speak_at_)) speak_at_ = 0;  // nothing to count down to
     if (!asked_ || now - asked_ >= kAskEveryMs) ask(now, kWishAnswer, 0);
     Pair reply;
     const bool answered = link_.get("answer", &reply) && reply.id == asked_id_;
     Pair self;
     const bool named = answered && link_.get("service", &self);
+    const bool ended = named && self.id == reply.value && self.value && kill(static_cast<pid_t>(self.value), 0) && errno == ESRCH;
     if (named && self.id > reply.value && self.id != found_) {  // a new one: ask it, once
       found_ = self.id;
       ask(now, kWishAnswer, 0);
-    } else if (named && self.id == reply.value && self.value && kill(static_cast<pid_t>(self.value), 0) && errno == ESRCH) {
-      there_ = quiet_ = false;  // it ended, however that was
-      silent_ = true;
-      speak_at_ = 0;
-    } else if (answered) {
+    } else if (answered && !ended) {
       there_ = true;
       silent_ = false;
       started_ = reply.value;
       quiet_ = reply.extra != 0;
-    } else if (now - asked_ >= kAnswerWithinMs) {
+    } else if (ended || now - asked_ >= kAnswerWithinMs) {
       there_ = quiet_ = false;
       silent_ = true;
     }
+    if (!there_ || talk_off || now >= speak_at_) speak_at_ = 0;  // nothing to count down to
     // What it says, for as long as that takes.
     line_ = VoiceLine();
     Pair said;
@@ -181,6 +170,9 @@ class Screen {
                         !strcmp(lifecycle_.settings().get("adult", "off"), "on"));
   }
   Units units() const { return units_from(lifecycle_.settings().get("units", "imperial")); }
+  Talk talk() const { return talk_from(lifecycle_.settings().get("talk", "normal")); }
+  /* Whether the background can be told to talk or to be quiet. */
+  bool can_ask() const { return background_.there() && talk() != kTalkOff; }
   void choose(size_t slot, uint64_t now);
   void listen(uint64_t now);
   void ask(Cue cue, uint64_t now) {
@@ -262,7 +254,7 @@ void Screen::fill(uint64_t now) {
     s.car = &car_;
     s.now = now;
     s.said = said_;
-    s.talk = talk_from(lifecycle_.settings().get("talk", "normal"));
+    s.talk = talk();
     s.units = units();
     s.talking = speaker_.busy();
     s.checked = speaker_.cue();
@@ -298,7 +290,7 @@ void Screen::choose(size_t slot, uint64_t now) {
     if (waiting_ == kCueCount && !speaker_.busy()) step_ = 0;
   } else if (place_ == kHomeLayout) {
     if (slot == kHomeQuiet) {
-      if (!background_.there()) return;
+      if (!can_ask() || !car_.granted()) return;
       if (!background_.quiet()) waiting_ = kCueCount;  // nor a line still waiting here
       background_.ask(now, background_.quiet() ? kWishNoQuiet : kWishQuiet, 0);
     } else if (slot == kHomeHear) {
@@ -314,6 +306,7 @@ void Screen::choose(size_t slot, uint64_t now) {
     if (slot == kTestCheck) {
       ask(kRadioCheck, now);
     } else if (slot == kTestLater) {
+      if (!can_ask()) return;
       link_.note("Asked the background to talk in 30 s");
       background_.ask(now, kWishTalk, now + kLaterMs);
     } else if (slot == kTestJournal) {
@@ -345,18 +338,17 @@ void Screen::welcome(uint64_t now) {
 }
 
 void Screen::run() {
-  FirmBack firm(window_.nav());
-  window_.observe(&firm);
+  LostLink lost(window_.nav());
+  window_.observe(&lost);
   uint64_t last = 0;
   step_at_ = monotonic_ms() + kBreathMs;
   // He starts by himself only where he may talk.
-  if (talk_from(lifecycle_.settings().get("talk", "normal")) == kTalkOff) step_ = kSteps;
+  if (talk() == kTalkOff) step_ = kSteps;
   while (!lifecycle_.stopping()) {
     const uint64_t now = monotonic_ms();
-    firm.at(now);
     window_.poll(now);
     (void)car_.look(now);
-    background_.look(now, talk_from(lifecycle_.settings().get("talk", "normal")) == kTalkOff);
+    background_.look(now, talk() == kTalkOff);
     for (nbt::ui::NavEvent event; window_.next(now, &event);) {
       const nbt::ui::Action action = window_.handle(page_, event);
       if (action.kind == nbt::ui::Action::kQuit) {
@@ -364,8 +356,8 @@ void Screen::run() {
         lifecycle_.request_stop();
       } else if (action.kind == nbt::ui::Action::kBack) {
         back();
-      } else if (action.kind == nbt::ui::Action::kChoose) {
-        choose(action.index, now);
+      } else if (action.kind == nbt::ui::Action::kChoose || action.kind == nbt::ui::Action::kHold) {
+        choose(action.index, now);  // a finger that stays a while on a button presses it too
       } else if (action.kind == nbt::ui::Action::kOther) {  // the buttons are side by side
         if (event.key == nbt::ui::kNavLeft) (void)nbt::ui::move_focus(page_, nbt::ui::kNavPrev, 1);
         if (event.key == nbt::ui::kNavRight) (void)nbt::ui::move_focus(page_, nbt::ui::kNavNext, 1);

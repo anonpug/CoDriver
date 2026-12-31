@@ -11,7 +11,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 | | |
 | --- | --- |
 | ![High revs on cold oil: he says so, and the readings are blue](docs/assets/cold.png)<br>**Cold oil, high revs.** He says so, and the readings stay blue until they are warm. | ![The last drive: smoothness, hardest corner, top revs, time, firm corners and big stops](docs/assets/drive.png)<br>**Last drive.** How smooth it was, with the drives before. |
-| ![Quiet: his eyes are shut and Talk again is lit](docs/assets/quiet.png)<br>**Quiet.** One press, and he says nothing until you park. | ![The welcome: he introduces himself and asks for Start with the car](docs/assets/welcome.png)<br>**The first time.** He introduces himself, which tests the sound. |
+| ![Quiet: his eyes are shut and Talk again is lit](docs/assets/quiet.png)<br>**Quiet.** One press, and only an engine warning gets through until you park. | ![The welcome: he introduces himself and asks for Start with the car](docs/assets/welcome.png)<br>**The first time.** He introduces himself, which tests the sound. |
 
 *Pictures of the screens with example values, not in-car photos.*
 
@@ -35,7 +35,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 1.0.0 ([what changed](CHANGELOG.md)). Its owner drives with it in one car, a 2017 340i with NBT Evo. There he is heard to the end of every line, keeps talking over maps and music, gets along with the car's navigation and phone calls, and shows the right temperatures and fuel level.
+This is version 1.0.2 ([what changed](CHANGELOG.md)), tested on a desktop. The version before it is in use in one car, a 2017 340i with NBT Evo. There he is heard to the end of every line, keeps talking over maps and music, gets along with the car's navigation and phone calls, and shows the right temperatures and fuel level.
 
 **Your car may differ.** He uses the navigation voice and can't tell when the car's own directions or a call are on, so check on your first drive that those stay clear. Readings your car doesn't give, such as the drive mode, only cost him a few remarks. His warnings do not replace the car's own.
 
@@ -43,7 +43,7 @@ This is version 1.0.0 ([what changed](CHANGELOG.md)). Its owner drives with it i
 
 It needs NBT Manager on an NBT Evo head unit.
 
-1. While parked, open **Apps** in NBT Manager's phone app, choose CoDriver and approve it on iDrive. Allow car data. Not listed there? Then it is not in the NBTFoundry catalog yet, and you can [build it](docs/development.md) with your own key.
+1. While parked, open **Apps** in NBT Manager's phone app, choose CoDriver and approve it on iDrive. Car data is among what it asks for: that is how he knows how you drive. A new version is listed as a beta first, for those who turned on **Beta releases** there. You can also [build it](docs/development.md) with your own key.
 2. Open **CoDriver** from **App Manager**, play some music and listen to him introduce himself. Heard nothing? Turn the volume up while he talks.
 3. Turn on **Start with the car** for CoDriver in NBT Manager.
 

@@ -10,6 +10,7 @@ namespace {
 
 const uint64_t kSoundAfterMs =
     300;  // the car takes about this long to give the navigation voice its turn
+const char kNotRunning[] = "He isn't running: turn on Start with the car in NBT Manager";
 
 template <size_t N>
 void put(char (&out)[N], const char* text) {
@@ -41,12 +42,22 @@ void put_status(const Shown& s, View* v) {
     if (!s.asked_service) v->status_tone = kMuted;
   } else if (s.talk == kTalkOff) {
     put(v->status, "Talk is off in Settings");
+  } else if (!s.car->granted()) {
+    put(v->status, "No car data");
   } else if (s.quiet) {
     put(v->status, "Quiet until you park");
   } else {
     put(v->status, s.talk == kTalkWarnings ? "Warnings only" : "Listening");
     v->status_tone = kGood;
   }
+}
+
+/* Why he does not say a word about the driving; NULL: he does. */
+const char* why_silent(const Shown& s) {
+  return !s.service           ? kNotRunning
+         : s.talk == kTalkOff ? "He is silent already: Talk is off in Settings"
+         : !s.car->granted()  ? "He has nothing to say without car data"
+                              : NULL;
 }
 
 uint8_t gauge_tone(int id, double v) {
@@ -67,7 +78,7 @@ void put_gauge(const Shown& s, int id, double low, double high, Gauge* g) {
   const Reading& r = s.car->reading(id);
   put(g->name, kReadings[id].name);
   g->tone = kMuted;
-  if (!s.car->granted()) return put(g->value, "Not allowed");
+  if (!s.car->granted()) return put(g->value, "No data");
   reading_text(static_cast<ReadingId>(id), r, s.units, g->value, sizeof(g->value));
   if (!r.known) return;
   const double level = (r.raw - low) / (high - low) * 1000;
@@ -88,7 +99,6 @@ void put_words(const Shown& s, View* v) {
     memcpy(v->home.wave, said.wave, sizeof(v->home.wave));
     const uint64_t passed = s.now > said.at ? s.now - said.at : 0;
     if (said.now) {
-      put(v->home.label, "Talking");
       v->home.talking = true;
       const uint64_t length = said.line.count * 1000ull / kVoiceRate + 1;
       const uint64_t bars =
@@ -99,7 +109,7 @@ void put_words(const Shown& s, View* v) {
       return;
     }
     const bool unsure = said.how == kDropped || said.how == kNoMixer || said.how == kNoAnswer;
-    put(v->home.label, unsure ? "Not confirmed" : "Just said");
+    put(v->home.label, unsure ? "Not confirmed" : "Last said");
     v->home.played = kWaveBars;
     if (passed < 60000)
       put(v->home.when, "Just now");
@@ -112,23 +122,29 @@ void put_words(const Shown& s, View* v) {
     if (unsure) {
       put(v->home.under, spoken_text(said.how));
       v->home.under_tone = kWarn;
-      return;
     }
-  } else {
-    if (!s.service)
-      put(v->home.words, s.asked_service ? "Off duty" : "Looking for him");
-    else
-      put(v->home.words, s.quiet ? "Lips sealed" : "Strapped in and ready");
-    // Nothing said yet: a wave at rest, and a flat line while he is silent.
-    if (s.service && !s.quiet)
-      for (int i = 0; i < kWaveBars; ++i) {
-        static const uint8_t kRest[] = {10, 24, 44, 30, 60, 38, 20, 34, 52, 26};
-        const int from_end = i < kWaveBars / 2 ? i : kWaveBars - 1 - i;
-        v->home.wave[i] = static_cast<uint8_t>(kRest[i % 10] * from_end / 12);
-      }
+    return;
   }
-  if (!s.service && s.asked_service && !said.line.words)
-    put(v->home.hint, "Turn on Start with the car in NBT Manager");
+  // Nothing said yet: why not, and what helps.
+  if (!s.service) {
+    put(v->home.words, s.asked_service ? "Off duty" : "Looking for him");
+    if (s.asked_service) put(v->home.hint, "Turn on Start with the car in NBT Manager");
+  } else if (s.talk == kTalkOff) {
+    put(v->home.words, "Lips sealed");
+    put(v->home.hint, "Talk about my driving is off in NBT Manager's settings");
+  } else if (!s.car->granted()) {
+    put(v->home.words, "This car tells me nothing");
+    put(v->home.hint, "Without car data he can't comment on your driving");
+  } else if (s.quiet) {
+    put(v->home.words, "Lips sealed");
+  } else {
+    put(v->home.words, "Strapped in and ready");
+    for (int i = 0; i < kWaveBars; ++i) {  // a wave at rest; a flat line while he is silent
+      static const uint8_t kRest[] = {10, 24, 44, 30, 60, 38, 20, 34, 52, 26};
+      const int from_end = i < kWaveBars / 2 ? i : kWaveBars - 1 - i;
+      v->home.wave[i] = static_cast<uint8_t>(kRest[i % 10] * from_end / 12);
+    }
+  }
 }
 
 }  // namespace
@@ -141,15 +157,17 @@ void view_home(const Shown& s, size_t focus, View* v) {
   put_gauge(s, kEngine, 20, 130, &v->home.gauges[1]);
   put_gauge(s, kFuel, 0, 60, &v->home.gauges[2]);
   put_gauge(s, kOutside, -20, 45, &v->home.gauges[3]);
-  add_button(v, s.quiet ? "Talk again" : "Quiet", !s.service, s.service && s.quiet);
+  const char* const silent = why_silent(s);
+  const bool quiet = s.quiet && !silent;
+  add_button(v, quiet ? "Talk again" : "Quiet", silent != NULL, quiet);
   add_button(v, "Hear a line");
   add_button(v, "Last drive", !s.drive);
   add_button(v, "Car test");
   switch (focus) {
     case kHomeQuiet:
-      put(v->footer, !s.service ? "He isn't running: turn on Start with the car in NBT Manager"
-                     : s.quiet  ? "He starts talking again"
-                                : "He says nothing until you park");
+      put(v->footer, silent  ? silent
+                     : quiet ? "He starts talking again"
+                             : "Nothing but engine warnings until you park");
       break;
     case kHomeHear:
       put(v->footer, s.waiting != kCueCount ? "In a moment" : "Plays his lines one by one");
@@ -207,7 +225,7 @@ void view_test(const Shown& s, size_t focus, View* v) {
     put(c.name, kReadings[i].name);
     c.tone = kMuted;
     if (!s.car->granted()) {
-      put(c.value, "Not allowed");
+      put(c.value, "No data");
       c.tone = kWarn;
       continue;
     }
@@ -228,7 +246,7 @@ void view_test(const Shown& s, size_t focus, View* v) {
     put(back.value, s.asked_service ? "Not running" : "Checking");
   back.tone = s.service ? kGood : s.asked_service ? kWarn : kMuted;
   add_button(v, "Radio check");
-  add_button(v, "Talk in 30 s");
+  add_button(v, "Talk in 30 s", !s.service || s.talk == kTalkOff);
   add_button(v, "Journal");
   add_button(v, "Back");
   if (s.seconds_left >= 0) {
@@ -238,7 +256,9 @@ void view_test(const Shown& s, size_t focus, View* v) {
   } else if (focus == kTestCheck) {
     put(v->footer, "He says one line: listen for it over the music");
   } else if (focus == kTestLater) {
-    put(v->footer, "Time to open maps or music and hear him there");
+    put(v->footer, !s.service           ? kNotRunning
+                   : s.talk == kTalkOff ? "Not now: Talk is off in Settings"
+                                        : "Time to open maps or music and hear him there");
   } else if (focus == kTestJournal) {
     put(v->footer, "All he said and saw, with the time");
   } else if (!s.awake) {

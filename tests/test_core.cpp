@@ -5,6 +5,7 @@
 #include <time.h>
 #include <string>
 
+#include "app/screen.hpp"
 #include "app/voice.hpp"
 #include "core/codriver.hpp"
 #include "core/journal.hpp"
@@ -1270,6 +1271,44 @@ static void journal_cursor() {
   CHECK(follow_row(before, 1, after) == 2 && after.rows[2].at == 1798000001);
 }
 
+/* The first page says why he is silent, and what helps. */
+static void first_page() {
+  static const Car car;  // no car data
+  Shown s;
+  memset(&s, 0, sizeof(s));
+  s.car = &car;
+  s.now = 100000;
+  s.talk = kTalkNormal;
+  s.seconds_left = -1;
+  s.waiting = kCueCount;
+  static View v;
+  const auto quiet_works = [&]() { view_home(s, kHomeQuiet, &v); return !v.buttons[kHomeQuiet].off; };
+  const auto later_works = [&]() { view_test(s, kTestLater, &v); return !v.buttons[kTestLater].off; };
+  CHECK(!quiet_works() && !strcmp(v.status, "Checking") && !v.home.hint[0]);
+  s.asked_service = true;
+  CHECK(!later_works() && strstr(v.footer, "Start with the car"));
+  CHECK(!quiet_works() && !strcmp(v.status, "Not running") && strstr(v.home.hint, "Start with the car"));
+  s.asked_service = false, s.service = s.quiet = true;
+  CHECK(later_works() && !quiet_works() && !strcmp(v.status, "No car data") && v.home.hint[0]);
+  CHECK(!strcmp(v.buttons[kHomeQuiet].label, "Quiet") && !strcmp(v.home.gauges[0].value, "No data"));
+  s.talk = kTalkOff;
+  CHECK(!later_works() && !quiet_works() && !strcmp(v.status, "Talk is off in Settings") && v.home.hint[0]);
+  s.talk = kTalkNormal;
+  setenv("NBT_CDS_DIR", "/nowhere", 1);
+  static Car told;
+  CHECK(told.start());
+  s.car = &told;
+  CHECK(quiet_works() && !strcmp(v.status, "Quiet until you park") && !strcmp(v.buttons[kHomeQuiet].label, "Talk again"));
+  s.quiet = false;
+  CHECK(quiet_works() && !strcmp(v.status, "Listening") && !v.home.hint[0] && !strcmp(v.home.gauges[0].value, "Waiting"));
+  // What he said last stays, with the time since; a line he is saying has the status only.
+  s.said.line = voice(kStart).lines[0];
+  s.said.at = s.now - 65000;
+  CHECK(quiet_works() && !strcmp(v.home.label, "Last said") && !strcmp(v.home.when, "1 min ago"));
+  s.said.now = true;
+  CHECK(quiet_works() && !strcmp(v.status, "Talking") && !v.home.label[0] && v.home.talking);
+}
+
 int main() {
   readings();
   oil_warm();
@@ -1287,5 +1326,6 @@ int main() {
   voices();
   link_files();
   journal_cursor();
+  first_page();
   puts("core: ok");
 }

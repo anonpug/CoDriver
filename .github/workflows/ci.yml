@@ -77,11 +77,11 @@ jobs:
       - run: make -C sdk toolchain
       - run: make -C app -j"$(nproc)" native
       # The package of this very program, signed with a throwaway key, against
-      # the verifier of NBT Manager 0.51.2, at the commit the community catalog uses.
+      # the verifier of NBT Manager 0.59.0, at the commit the community catalog uses.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: NBTFoundry/manager
-          ref: 45f8cbe7e777b034c3ec635b5fb58d94864936d3
+          ref: 075e9c657992744b0b8239a596219580ab1e4a53
           path: manager
           persist-credentials: false
       - run: |

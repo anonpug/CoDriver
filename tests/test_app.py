@@ -181,12 +181,13 @@ class LaunchTest(unittest.TestCase):
         x, display = xvfb()
         self.addCleanup(lambda: (x.terminate(), x.wait(timeout=5)))
         theirs, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
-        self.addCleanup(theirs.close)
-        self.addCleanup(self.controller.close)
-        self.inputs, self.turned = 0, 0
+        glass, self.finger = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        for end in (theirs, self.controller, glass, self.finger):
+            self.addCleanup(end.close)
+        self.inputs, self.turned, self.touches = 0, 0, 0
         app = self.launch({"NBT_ROLE": "app", "DISPLAY": display, "LIBGL_ALWAYS_SOFTWARE": "1",
-                           "NBT_BRIDGE_CAPS": "show,controller,car-data",
-                           "NBT_CONTROLLER_FD": str(theirs.fileno()), **settings}, r"ready, 1280x480", (theirs.fileno(),))
+                           "NBT_BRIDGE_CAPS": "show,controller,touch,car-data", "NBT_TOUCH_FD": str(glass.fileno()),
+                           "NBT_CONTROLLER_FD": str(theirs.fileno()), **settings}, r"ready, 1280x480", (theirs.fileno(), glass.fileno()))
         self.move()  # keys count once all were seen up
         return app
 
@@ -194,6 +195,14 @@ class LaunchTest(unittest.TestCase):
         self.inputs += 1
         self.turned += turn
         self.controller.send(controller_state(self.inputs, keys, self.turned))
+
+    def touch(self, *places, held=0.1):
+        """A finger: down on the first place, over the others, and up from the last."""
+        for state, (x, y) in [(1, places[0]), *((2, place) for place in places[1:]), (3, places[-1])]:
+            self.touches += 1
+            self.finger.send(struct.pack("<cBBBIHHBBHH", b"T", 1, 1, 0, self.touches, 1280, 480, 0, state, x, y))
+            time.sleep(held)
+        time.sleep(0.3)
 
     def push(self):
         self.move(PUSH)
@@ -277,6 +286,21 @@ class LaunchTest(unittest.TestCase):
         self.assertGreater(self.sound.stat().st_size, heard)  # still talking
         self.assertIsNone(service.proc.poll())
         self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_a_finger(self):
+        """A button takes a tap and a long press alike; a swipe to the right goes back."""
+        self.mixer()
+        app = self.screen()
+        self.touch((640, 200))  # his words: no button
+        self.touch((1090, 395))  # "Car test"
+        self.touch((180, 395), held=1.3)  # "Radio check"
+        app.wait(r'Screen, Mixed with music: "Co-driver here', 15)
+        self.touch((300, 200), (700, 210))
+        self.assertIsNone(app.proc.poll())
+        self.touch((300, 200), (700, 210))
+        app.wait(r"BACK: closing", 3)
+        self.assertEqual(app.stop(None), 0, app.seen[-20:])
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
     def test_the_welcome_comes_once(self):
