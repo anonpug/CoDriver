@@ -3,6 +3,7 @@
 #ifndef CREW_CORE_JOURNAL_HPP
 #define CREW_CORE_JOURNAL_HPP
 
+#include <limits.h>
 #include <stddef.h>
 
 namespace crew {
@@ -16,7 +17,10 @@ struct Journal {
   JournalRow rows[kJournalRows];
   size_t count;
 };
-void read_journal(const char* text, Journal* journal);
+/* `ahead`: how many minutes the car's clock is ahead of the head unit's, which
+ * wrote the times and can be in another time zone; kOwnClock: not known. */
+const long long kOwnClock = LLONG_MIN;
+void read_journal(const char* text, Journal* journal, long long ahead = kOwnClock);
 /* Where the cursor goes when newer lines came in: with its line, but it stays
  * on the newest when it was there. */
 size_t follow_row(const Journal& before, size_t focus, const Journal& after);

@@ -3,6 +3,34 @@
 
 Before 0.0.7 its name was Crew Chief. The temperatures and the fuel level were confirmed in one car (a 2017 340i) with 0.0.7.
 
+## 1.0.3
+
+Fixes from a long check on a desktop: thousands of simulated drives, over a hundred hours on a fast clock, and every line on every screen size. His lines, the settings and the buttons are the same as before.
+
+What he says, and when:
+
+- Fixed: "Still red!" and the like came while rolling along in a jam. Now the car has to stand for over a minute.
+- Fixed: a remark about traffic could come when the road was free again, or after parking in several goes.
+- Fixed: "another hour" could come twice, or long after the hour. What happened while he had to be quiet (an hour, midnight, a full tank) is no longer told later.
+- Fixed: "a full tank" came after a little fuel too. Now the tank has to hold 35 liters (9 gallons) or more.
+- Fixed: "Smoother than last time" could follow a drive that was only better than the average, and the longest drive was forgotten after thirty others.
+- Fixed: the greeting for a holiday, a Monday or a Friday could come again after a stop on a drive of under a minute.
+- Fixed: the remark about the third hard stop could come at the fourth, praise for a smooth stretch right after high revs, and the one about a long straight after a corner.
+- The remarks about a drive in the dark start at ten in the evening instead of nine, when it is still light in summer, and end at four.
+- Fixed: in a car whose speed reading goes with the engine, a drive could end without its report.
+
+Sound:
+
+- Fixed: when the head unit had lost its power in the middle of a line, that line could come back on the screen on the next drive, unheard, and keep him silent meanwhile.
+- Fixed: when he was started again in the middle of a line, the next one could cut off its end.
+
+On the screen:
+
+- Fixed: a second push on his entry in iDrive, while he opened or came back, also pressed the button that the cursor was on. It could skip his welcome for good, or make him quiet until Park.
+- Fixed: some words did not fit on an 800x480 screen, and the Journal could split a number over two lines.
+- The times in the Journal and on the phone page follow the car's clock. They came from the head unit's own, which can be in another time zone (not checked in a car).
+- Car test shows the car's own number for a value it can't use, instead of a piece of the raw text.
+
 ## 1.0.2
 
 - Built on NBT App SDK 0.29.2 (1.0.0 had 0.24.1). Tested on a desktop; the checks in the car were with 0.1.2, which 1.0.0 is.

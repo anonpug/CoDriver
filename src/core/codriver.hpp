@@ -87,6 +87,7 @@ class Codriver {
   void note_extremes(const Reading* readings);
   void hold(Cue cue, uint64_t now, uint64_t ms);
   int score() const;
+  unsigned hours() const;
   void said(Cue cue);
   bool too_soon(Cue cue, uint64_t now) const;
   Cue start_cue() const;

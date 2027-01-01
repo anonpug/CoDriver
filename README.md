@@ -35,7 +35,7 @@ He knows nothing about the road ahead, so he only comments on what has just happ
 
 ## Status
 
-This is version 1.0.2 ([what changed](CHANGELOG.md)), tested on a desktop. The version before it is in use in one car, a 2017 340i with NBT Evo. There he is heard to the end of every line, keeps talking over maps and music, gets along with the car's navigation and phone calls, and shows the right temperatures and fuel level.
+This is version 1.0.3 ([what changed](CHANGELOG.md)), tested on a desktop. Version 1.0.0 is in use in one car, a 2017 340i with NBT Evo. There he is heard to the end of every line, keeps talking over maps and music, gets along with the car's navigation and phone calls, and shows the right temperatures and fuel level.
 
 **Your car may differ.** He uses the navigation voice and can't tell when the car's own directions or a call are on, so check on your first drive that those stay clear. Readings your car doesn't give, such as the drive mode, only cost him a few remarks. His warnings do not replace the car's own.
 
@@ -55,7 +55,7 @@ Then:
 
 ## Your data
 
-It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit, and uninstalling CoDriver deletes its log and the drives it remembers (the last 30, in numbers only). Its phone page goes to your own phone, through NBT Manager. The voice is a computer's, not a real person's ([how it was made](legal/README.md)).
+It reads temperatures, fuel level, speed, revs, gear, side acceleration, steering angle, drive mode, stability control and the time from iDrive, and sends the car nothing. They stay on the head unit, and uninstalling CoDriver deletes its log and the drives it remembers (30 at most, in numbers only). Its phone page goes to your own phone, through NBT Manager. The voice is a computer's, not a real person's ([how it was made](legal/README.md)).
 
 [License: MPL-2.0](LICENSE) · [Notices](legal/README.md) · [Disclaimer](DISCLAIMER.md)
 

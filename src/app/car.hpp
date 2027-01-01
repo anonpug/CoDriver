@@ -3,7 +3,9 @@
 #define CREW_APP_CAR_HPP
 
 #include <string.h>
+#include <time.h>
 
+#include "core/journal.hpp"
 #include "core/memory.hpp"
 #include "core/readings.hpp"
 #include "nbt/app/car_data.hpp"
@@ -16,7 +18,7 @@ class Car {
  public:
   Car()
       : granted_(false), period_(1000), at_(0), slow_at_(0), news_at_(0), time_(), hour_(-1), time_sequence_(0),
-        old_time_(0), slept_(false), time_is_old_(false) {
+        old_time_(0), ahead_(kOwnClock), slept_(false), time_is_old_(false) {
     memset(sequence_, 0, sizeof(sequence_));
     memset(readings_, 0, sizeof(readings_));
     memset(text_, 0, sizeof(text_));
@@ -42,6 +44,10 @@ class Car {
       if (time_is_old_ && time_sequence_ != old_time_) time_is_old_ = false;
       told = told && !time_is_old_;
       time_ = take_time(told ? text : NULL);
+      if (time_.known) {  // its word can be a moment old: that makes it less, never more
+        const long long ahead = minutes_of(time_) - ::time(NULL) / 60;
+        if (ahead_ == kOwnClock || ahead > ahead_ || ahead < ahead_ - 1) ahead_ = ahead;
+      }
       double hour;  // some cars may give the hour without a date
       hour_ = told && json_number(text, "hour", &hour) && hour >= 0 && hour < 24 ? static_cast<int>(hour) : -1;
     }
@@ -64,6 +70,8 @@ class Car {
    * clock may be in another time zone. */
   int hour() const { return hour_; }
   const CarTime& time() const { return time_; }
+  /* The minutes that it is ahead of the head unit's, for read_journal(). */
+  long long ahead() const { return ahead_; }
   const Reading& reading(int id) const { return readings_[id]; }
   const Reading* readings() const { return readings_; }
   /* The car's own words, "" for none. */
@@ -79,6 +87,7 @@ class Car {
   CarTime time_;
   int hour_;
   uint64_t time_sequence_, old_time_;
+  long long ahead_;
   bool slept_, time_is_old_;
   Reading readings_[kReadingCount];
   char text_[kReadingCount][201];

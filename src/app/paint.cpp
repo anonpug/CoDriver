@@ -359,6 +359,24 @@ class Canvas {
     else
       ok = false;
   }
+  /* Turns the spaces at which `s` wraps into line breaks. Left to itself LVGL
+   * also breaks after a sign, a point or a comma, in the middle of a number. */
+  void at_spaces(char* s, int w, const lv_font_t* font) const {
+    char *line = s, *space = NULL;
+    for (char* p = s;; ++p) {
+      if (*p && *p != ' ') continue;
+      const char here = *p;
+      *p = 0;
+      const bool fits = draw::text_width(line, font) <= fit.px(w);
+      *p = here;
+      if (!fits && space) {
+        *space = '\n';
+        line = space + 1;
+      }
+      if (!here) return;
+      space = p;
+    }
+  }
   int lines(const char* s, int w, const lv_font_t* font) const {
     lv_point_t size;
     lv_text_get_size(&size, s, font, 0, 0, fit.px(w), LV_TEXT_FLAG_NONE);
@@ -529,8 +547,10 @@ void draw_drive(Canvas& c, const View& v, int* level) {
       continue;
     }
     const int y = b.y + (i < 3 ? 73 : 84), taken = c.width(t.value, f.title) + 12;
+    const lv_font_t* const font = c.fitting(t.unit, w - taken, f.item, f.line);
     c.text(x, y, w, t.value, kWhite, f.title, kLeft);
-    c.text(x + taken, y + 5, w - taken, t.unit, kGrey, f.item, kLeft);
+    // Beside a long number on a small screen there may be no room for it.
+    if (c.width(t.unit, font) <= w - taken) c.text(x + taken, y + 5, w - taken, t.unit, kGrey, font, kLeft);
     if (t.level >= 0) c.bar(x, b.y + 111, w, t.level);
   }
 }
@@ -571,8 +591,10 @@ void draw_journal(Canvas& c, const View& v) {
   c.text(872, 92, 350, v.journal.when, kWhite, f.item, kLeft);
   c.box(872, 116, 48, 3, kOrange, 1);
   const int high = static_cast<int>(lv_font_get_line_height(f.line) / c.fit.y) + 1;
-  c.paragraph(872, 134 + c.lines(v.journal.full, 350, f.line) * high / 2, 350, v.journal.full,
-              kGrey, f.line, 8, kLeft);
+  char full[sizeof(v.journal.full)];
+  memcpy(full, v.journal.full, sizeof(full));
+  c.at_spaces(full, 350, f.line);
+  c.paragraph(872, 134 + c.lines(full, 350, f.line) * high / 2, 350, full, kGrey, f.line, 8, kLeft);
 }
 
 }  // namespace

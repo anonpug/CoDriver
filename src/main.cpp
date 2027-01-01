@@ -32,6 +32,7 @@ const uint64_t kLaterMs = 30000;
 const uint64_t kPatienceMs = 20000;  // longer than any line and its answer
 const uint64_t kAskEveryMs = 30000, kAnswerWithinMs = 3000;
 const uint64_t kCoveredMs = 2000;  // no turn of the loop takes this long by itself
+const uint64_t kDeafMs = 500;  // a push this soon after the page came up was not meant for it
 const uint64_t kBreathMs = 800;
 const uint64_t kLateMs = 1000;  // the sound comes a little after its start
 
@@ -130,6 +131,7 @@ class Screen {
         next_cue_(kStart), step_(kSteps), step_at_(0), journal_at_(0), drive_at_(0), has_drive_(false), said_(), slots_(0) {
     journal_.count = 0;
     for (int i = 0; i < kLayouts; ++i) focus_[i] = 0;
+    speaker_.take_over(monotonic_ms());
     Pair seen;
     if (link.is_open() && !link.get("welcome", &seen) && !link.unreadable("welcome")) {
       place_ = kWelcomeLayout;
@@ -239,7 +241,7 @@ void Screen::fill(uint64_t now) {
       journal_at_ = now;
       (void)link_.tail(text, sizeof(text));
       const Journal before = journal_;
-      read_journal(text, &journal_);
+      read_journal(text, &journal_, car_.ahead());
       if (!fresh) page_.focus = follow_row(before, page_.focus, journal_);
     }
     if (page_.focus >= journal_.count) page_.focus = journal_.count ? journal_.count - 1 : 0;
@@ -340,16 +342,30 @@ void Screen::welcome(uint64_t now) {
 void Screen::run() {
   LostLink lost(window_.nav());
   window_.observe(&lost);
-  uint64_t last = 0;
-  step_at_ = monotonic_ms() + kBreathMs;
+  // Who pushed twice to open it, or to come back to it, did not mean the
+  // button the cursor is on.
+  uint64_t last = monotonic_ms(), deaf_until = last + kDeafMs;
+  window_.poll(last);
+  window_.nav().drop();
+  step_at_ = last + kBreathMs;
   // He starts by himself only where he may talk.
   if (talk() == kTalkOff) step_ = kSteps;
   while (!lifecycle_.stopping()) {
     const uint64_t now = monotonic_ms();
     window_.poll(now);
+    // iDrive had the screen, and the program stood still: what was asked for before was for then.
+    const bool covered = now - last >= kCoveredMs, shown = lifecycle_.consume_show_requested();
+    last = now;
+    if (covered) waiting_ = kCueCount;
+    if (covered || shown) {
+      window_.nav().drop();
+      deaf_until = now + kDeafMs;
+    }
     (void)car_.look(now);
     background_.look(now, talk() == kTalkOff);
     for (nbt::ui::NavEvent event; window_.next(now, &event);) {
+      if (now < deaf_until && (event.key == nbt::ui::kNavSelect || event.key == nbt::ui::kNavTap ||
+                               event.key == nbt::ui::kNavHold)) continue;
       const nbt::ui::Action action = window_.handle(page_, event);
       if (action.kind == nbt::ui::Action::kQuit) {
         log_info("BACK held: closing");
@@ -364,9 +380,6 @@ void Screen::run() {
       }
       fill(now);
     }
-    // The screen was covered, and the program paused: that line was for then.
-    if (last && now - last >= kCoveredMs) waiting_ = kCueCount;
-    last = now;
     welcome(now);
     say_waiting(now);
     if (speaker_.pump(now)) {
@@ -379,7 +392,6 @@ void Screen::run() {
     bool changed = false;
     lifecycle_.tick(now, "Ready", &changed);
     if (changed) apply_settings(lifecycle_);
-    (void)lifecycle_.consume_show_requested();
     fill(now);
     draw(now);
     window_.wait(speaker_.busy() || waiting_ != kCueCount ? 50 : said_.now ? 100 : 250);
