@@ -609,6 +609,7 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(first[1], "4")  # one of "start"
         service.proc.kill()
         service.proc.wait()
+        self.value("driving.speedActual", '{"speedActual":0}')  # on the move he would greet again first
         service = self.service()
         now = int(time.monotonic() * 1000)
         (self.data / "request").write_text(f"{now} {now + 600} 1\n")
