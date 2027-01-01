@@ -26,6 +26,7 @@ Sound:
 
 On the screen:
 
+- Fixed: a second push on his entry in iDrive, while he opened or came back, also pressed the button that the cursor was on. It could skip his welcome for good, or make him quiet until Park.
 - Fixed: some words did not fit on an 800x480 screen, and the Journal could split a number over two lines.
 - Car test shows the car's own number for a value it can't use, instead of a piece of the raw text.
 

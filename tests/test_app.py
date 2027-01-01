@@ -177,7 +177,8 @@ class LaunchTest(unittest.TestCase):
     def service(self):
         return self.launch({"NBT_ROLE": "service", "NBT_BRIDGE_CAPS": "service,car-data"}, r"ready, service")
 
-    def screen(self, **settings):
+    def screen(self, early=(), **settings):
+        """`early`: the keys that the controller reports while it loads."""
         x, display = xvfb()
         self.addCleanup(lambda: (x.terminate(), x.wait(timeout=5)))
         theirs, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -185,10 +186,14 @@ class LaunchTest(unittest.TestCase):
         for end in (theirs, self.controller, glass, self.finger):
             self.addCleanup(end.close)
         self.inputs, self.turned, self.touches = 0, 0, 0
+        for keys in early:
+            self.move(keys)
         app = self.launch({"NBT_ROLE": "app", "DISPLAY": display, "LIBGL_ALWAYS_SOFTWARE": "1",
                            "NBT_BRIDGE_CAPS": "show,controller,touch,car-data", "NBT_TOUCH_FD": str(glass.fileno()),
                            "NBT_CONTROLLER_FD": str(theirs.fileno()), **settings}, r"ready, 1280x480", (theirs.fileno(), glass.fileno()))
-        self.move()  # keys count once all were seen up
+        if not early:
+            self.move()  # keys count once all were seen up
+            time.sleep(0.6)  # and a push only when the page has been there a moment
         return app
 
     def move(self, keys=0, turn=0):
@@ -285,6 +290,36 @@ class LaunchTest(unittest.TestCase):
         time.sleep(1.5)
         self.assertGreater(self.sound.stat().st_size, heard)  # still talking
         self.assertIsNone(service.proc.poll())
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
+    @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
+    def test_a_second_push_on_its_entry(self):
+        """While it loads, right after, and when it comes back: not for the button that the cursor is on."""
+        (self.data / "welcome").unlink()
+        service, app = self.service(), self.screen(early=(0, PUSH, 0, PUSH))
+        time.sleep(0.1)
+        self.move()
+        self.push()
+        time.sleep(1)
+        self.assertFalse((self.data / "welcome").exists())
+        self.push()  # "Let's go"
+        self.until(lambda: (self.data / "welcome").exists(), 3)
+        self.go(-1)  # "Quiet"
+        quiet = lambda: (self.data / "answer").read_text().split()[2] == "1"
+        for away in (0.5, 3):
+            app.proc.send_signal(signal.SIGSTOP)
+            if away == 3:
+                self.push()  # from just before iDrive came
+            time.sleep(away)
+            app.proc.send_signal(signal.SIGCONT)
+            app.proc.send_signal(signal.SIGUSR1)  # NBT Manager: be on the screen again
+            time.sleep(0.1)
+            self.push()
+            time.sleep(1)
+            self.assertFalse(quiet())
+        self.push()
+        self.until(quiet, 3)
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
         self.assertEqual(service.stop(), 0, service.seen[-20:])
 
     @unittest.skipUnless(shutil.which("Xvfb"), "Xvfb not installed")
