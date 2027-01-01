@@ -552,6 +552,34 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(service.stop(), 0, service.seen[-20:])
         self.assertIn("Drive: 0 min", self.journal())
 
+    def test_a_restart_in_mid_sentence(self):
+        """The mixer plays the line to its end, and the next one waits for that. What the files
+        say from before the head unit started is not being said."""
+        self.mixer()
+        ahead = int(time.monotonic() * 1000) + 3600000
+        for name in ("words", "words-screen"):
+            (self.data / name).write_text(f"{ahead} 4 0\n")
+        said = lambda name="words": (self.data / name).read_text().split()
+        self.value("driving.speedActual", '{"speedActual":0}')
+        service = self.service()
+        self.until(lambda: said() == said("words-screen") == ["0", "0", "0"], 3)
+        time.sleep(1)
+        self.value("driving.speedActual", '{"speedActual":50}')
+        self.until(lambda: self.loudest() > 8000, 5)
+        first = said()
+        self.assertEqual(first[1], "4")  # one of "start"
+        service.proc.kill()
+        service.proc.wait()
+        service = self.service()
+        now = int(time.monotonic() * 1000)
+        (self.data / "request").write_text(f"{now} {now + 600} 1\n")
+        self.until(lambda: said()[1] == "1", 15)  # the test sentence
+        recording = (ROOT / f"assets/voice/start_{int(first[2]) + 1}.wav").read_bytes()
+        length = struct.unpack_from("<I", recording, recording.index(b"fact") + 8)[0] / 16
+        self.assertGreater(int(said()[0]) - int(first[0]), length)
+        service.wait(f"Mixed with music: {words('background')}", 15)
+        self.assertEqual(service.stop(), 0, service.seen[-20:])
+
     def test_the_rest_of_a_dropped_sentence(self):
         """NBT Manager's mixer can throw away the rest of a line that it plays itself."""
         server = socket.create_server(("127.0.0.1", int(self.address.split(":")[1])))

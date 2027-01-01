@@ -31,7 +31,7 @@ Reading take_reading(ReadingId id, const char* json);
 enum Units { kImperial, kMetric };
 Units units_from(const char* setting);
 
-/* "184 F", "3.1 gal", or "84 C", "12 L"; "Waiting" or "Not usable" without a
+/* "184 F", "3.1 gal", or "84 C", "12 L"; "Waiting" or "No value" without a
  * number. */
 void reading_text(ReadingId id, const Reading& reading, Units units, char* out, size_t size);
 

@@ -56,7 +56,7 @@ Units units_from(const char* setting) { return !strcmp(setting, "metric") ? kMet
 void reading_text(ReadingId id, const Reading& r, Units units, char* out, size_t size) {
   const bool metric = units == kMetric;
   if (!r.known) {
-    snprintf(out, size, "%s", r.refused ? "Not usable" : "Waiting");
+    snprintf(out, size, "%s", r.refused ? "No value" : "Waiting");
   } else if (id == kFuel) {
     snprintf(out, size, metric ? "%.0f L" : "%.1f gal", metric ? r.raw : r.raw / 3.785411784);
   } else if (id == kSpeed) {

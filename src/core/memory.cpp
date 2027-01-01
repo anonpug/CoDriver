@@ -44,6 +44,13 @@ Cue weekday(const CarTime& t, long long last) {
   return kCueCount;
 }
 
+int longest_of(const Memory& m) {
+  int longest = 0;
+  for (size_t i = 0; i < m.count; ++i)
+    if (m.drives[i].minutes > longest) longest = m.drives[i].minutes;
+  return longest;
+}
+
 double stops_an_hour(const DriveRecord& d) { return d.stops * 60.0 / (d.minutes > 0 ? d.minutes : 1); }
 }  // namespace
 
@@ -68,18 +75,22 @@ long long minutes_of(const CarTime& t) {
 }
 
 void remember(const DriveRecord& drive, Memory* m) {
-  if (m->count == Memory::kKept) memmove(m->drives, m->drives + 1, --m->count * sizeof(m->drives[0]));
+  if (m->count == Memory::kKept) {  // the oldest goes, but the longest stays: a record is one against all drives
+    const size_t gone = m->drives[0].minutes >= longest_of(*m) ? 1 : 0;
+    memmove(m->drives + gone, m->drives + gone + 1, (--m->count - gone) * sizeof(m->drives[0]));
+  }
   m->drives[m->count++] = drive;
   ++m->total;
 }
 
-Cue greeting(const Memory& m, const CarTime& now) {
+Cue greeting(const Memory& m, const CarTime& now, long long greeted) {
   if (!now.known) return kCueCount;
   const long long at = minutes_of(now), today = at / kDay;
   int before = 0;  // drives today
   for (size_t i = 0; i < m.count; ++i) before += m.drives[i].when > 0 && m.drives[i].when / kDay == today;
-  if (!before && holiday(now) != kCueCount) return holiday(now);
-  const long long last = m.count ? m.drives[m.count - 1].when : 0;
+  if (!before && greeted / kDay != today && holiday(now) != kCueCount) return holiday(now);
+  long long last = m.count ? m.drives[m.count - 1].when : 0;
+  if (greeted > last) last = greeted;
   if (last <= 0) return weekday(now, 0);
   if (at < last) return kCueCount;  // the clock was set back
   if (at - last <= kQuickStop) return kBackSoon;
@@ -91,14 +102,13 @@ Cue look_back(const Memory& m, const DriveRecord& d) {
   if (m.total + 1 == 10) return kTenthDrive;
   if (m.total + 1 == 50) return kFiftiethDrive;
   if (m.total + 1 == 100) return kHundredthDrive;
-  int longest = 0;
-  for (size_t i = 0; i < m.count; ++i)
-    if (m.drives[i].minutes > longest) longest = m.drives[i].minutes;
-  if (m.count >= kCompared && d.minutes >= kRecordFrom && d.minutes > longest) return kLongestYet;
+  if (m.count >= kCompared && d.minutes >= kRecordFrom && d.minutes > longest_of(m)) return kLongestYet;
   double score = 0, stops = 0;
+  int last = -1;  // his words are "than last time" too
   size_t n = 0;
   for (size_t i = m.count; i-- && n < kCompared;) {
     if (m.drives[i].score < 0) continue;
+    if (last < 0) last = m.drives[i].score;
     score += m.drives[i].score;
     stops += stops_an_hour(m.drives[i]);
     ++n;
@@ -106,7 +116,7 @@ Cue look_back(const Memory& m, const DriveRecord& d) {
   if (d.score < 0 || n < kEnough) return kCueCount;
   score /= static_cast<double>(n);
   stops /= static_cast<double>(n);
-  if (d.score >= score + 2) return kSmoother;
+  if (d.score >= score + 2 && d.score > last) return kSmoother;
   if (d.score <= score - 2) return kRougher;
   const double now = stops_an_hour(d);
   if (stops >= 5 && now <= stops / 2) return kSofterBrakes;

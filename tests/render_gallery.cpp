@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 /* The pages as pictures: render_gallery <folder> [<width> <height>]. Fails when
- * a text does not fit, a finger on a button does not find it, or a page drawn
- * over the one before is not what it is when drawn anew. */
+ * a text does not fit, a line breaks in the middle of a word or a number, a
+ * finger on a button does not find it, or a page drawn over the one before is
+ * not what it is when drawn anew. */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "app/paint.hpp"
 #include "app/screen.hpp"
+#include "lvgl.h"
 #include "nbt/ui/motion.hpp"
 #include "nbt/ui/renderer.hpp"
 #include "nbt/ui/surface.hpp"
@@ -32,6 +36,30 @@ static int cuts = 0;
 static void report_cut(const char* text) {
   ++cuts;
   fprintf(stderr, "too long: %s\n", text);
+}
+
+/* A new line begins only where the text has a space, a line break or a hyphen
+ * between words. What has room for one line only is cut, not broken. */
+static void check_breaks(lv_obj_t* obj) {
+  if (lv_obj_check_type(obj, &lv_label_class) &&
+      lv_obj_get_height(obj) > lv_font_get_line_height(lv_obj_get_style_text_font(obj, LV_PART_MAIN))) {
+    const char* const text = lv_label_get_text(obj);
+    uint32_t letter = 0;
+    for (size_t i = 0; text[i]; ++letter) {
+      const char here = text[i];
+      const bool word = i && isalpha(static_cast<unsigned char>(text[i - 1]));
+      do ++i;
+      while ((text[i] & 0xc0) == 0x80);
+      if (!text[i] || here == ' ' || here == '\n' || (here == '-' && word)) continue;
+      lv_point_t at, next;
+      lv_label_get_letter_pos(obj, letter, &at);
+      lv_label_get_letter_pos(obj, letter + 1, &next);
+      if (next.y <= at.y) continue;
+      ++cuts;
+      fprintf(stderr, "split before \"%s\": %s\n", text + i, text);
+    }
+  }
+  for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) check_breaks(lv_obj_get_child(obj, i));
 }
 
 /* Every slot of the page is found somewhere, in one piece as large as a finger. */
@@ -93,12 +121,18 @@ int main(int argc, char** argv) {
   nbt::ui::PageRenderer renderer;
   nbt::ui::Page page;
   nbt::ui::Area changed;
-#define PICTURE(name)                                                                     \
-  do {                                                                                    \
-    painter.show(view, page);                                                             \
-    if (!renderer.render(page, frame, &changed) || !save(argv[1], name, frame)) return 1; \
-    if (!as_anew(page, frame)) return 1;                                                  \
-    if (!touch(renderer, view, width, height)) return 1;                                  \
+#define LOOK()                                            \
+  do {                                                    \
+    painter.show(view, page);                             \
+    if (!renderer.render(page, frame, &changed)) return 1; \
+    check_breaks(lv_screen_active());                     \
+  } while (0)
+#define PICTURE(name)                                    \
+  do {                                                   \
+    LOOK();                                              \
+    if (!save(argv[1], name, frame)) return 1;           \
+    if (!as_anew(page, frame)) return 1;                 \
+    if (!touch(renderer, view, width, height)) return 1; \
   } while (0)
 
   static crew::Memory memory;
@@ -153,17 +187,22 @@ int main(int argc, char** argv) {
   view.home.played = static_cast<uint8_t>(view.home.played + 3);
   painter.show(view, page);
   if (!renderer.render(page, frame, &changed) || !as_anew(page, frame)) return 1;
-  // Every line fits, and the longest has its picture.
+  // The long lines fit, and the longest has its picture.
   s.said.now = false;
   s.quiet = true;
   s.said.at = s.now - 125000;
+  crew::VoiceLine longest = s.said.line;
   for (int c = 0; c < crew::kCueCount; ++c)
     for (size_t i = 0; i < crew::voice(static_cast<crew::Cue>(c)).count; ++i) {
       const crew::VoiceLine& line = crew::voice(static_cast<crew::Cue>(c)).lines[i];
-      if (strlen(line.words) <= strlen(s.said.line.words)) continue;
+      if (strlen(line.words) > strlen(longest.words)) longest = line;
+      if (strlen(line.words) < 80) continue;
       s.said.line = line;
-      crew::voice_wave(line, s.said.wave, crew::kWaveBars);
+      crew::view_home(s, crew::kHomeQuiet, &view);
+      LOOK();
     }
+  s.said.line = longest;
+  crew::voice_wave(longest, s.said.wave, crew::kWaveBars);
   crew::view_home(s, crew::kHomeQuiet, &view);
   PICTURE("words");
   s.spoken = crew::kAsNavigation;
@@ -180,6 +219,40 @@ int main(int argc, char** argv) {
   crew::remember(silent, &first);
   crew::view_drive(first, &view);
   PICTURE("drive-silent");
+  const crew::DriveRecord long_one = {1439, 1234, 567, 1888, 8888, 10, 0};
+  crew::remember(long_one, &first);
+  first.total = 12345;
+  crew::view_drive(first, &view);
+  PICTURE("drive-long");
+  // A car whose numbers stand for "no value", and a line that may not have been heard.
+  {
+    char folder[] = "/tmp/codriver-car-XXXXXX", path[256];
+    if (!mkdtemp(folder)) return 1;
+    for (int i = 0; i < crew::kReadingCount; ++i) {
+      snprintf(path, sizeof(path), "%s/nbt-bridge1-cds-%s", folder, crew::kReadings[i].property);
+      FILE* const f = fopen(path, "w");
+      if (!f) return 1;
+      fprintf(f, "1 {\"%s\":%s}\n", crew::kReadings[i].key, i % 3 ? "65535" : "\"a long text instead\"");
+      fclose(f);
+    }
+    setenv("NBT_CDS_DIR", folder, 1);
+    crew::Car odd;
+    if (!odd.start()) return 1;
+    odd.look(1);
+    for (int i = 0; i < crew::kReadingCount; ++i) {
+      snprintf(path, sizeof(path), "%s/nbt-bridge1-cds-%s", folder, crew::kReadings[i].property);
+      unlink(path);
+    }
+    rmdir(folder);
+    s.car = &odd;
+    s.said.how = crew::kDropped;
+    crew::view_home(s, crew::kHomeDrive, &view);
+    PICTURE("odd");
+    s.seconds_left = -1;
+    crew::view_test(s, crew::kTestBack, &view);
+    PICTURE("odd-test");
+    s.car = &car;
+  }
   static crew::Journal journal;
   crew::read_journal(
       "1798000000 Background started\n1798000004 Drive: 23 min, smooth 8/10\nnot ours\n"
@@ -199,6 +272,17 @@ int main(int argc, char** argv) {
   crew::read_journal(text, &journal);
   crew::view_journal(journal, 6, &view);
   PICTURE("journal-full");
-  if (cuts) fprintf(stderr, "%d texts are too long for their place\n", cuts);
+  // A drive's numbers in the note, each in one piece.
+  for (int i = 0; i < 60; ++i) {
+    snprintf(text, sizeof(text),
+             "1798000000 Drive: %d min, smooth %d/10, side -%d.%02d to %d.%02d, wheel -%d to %d, %d rpm\n",
+             7 * i + 1, i % 9 + 2, i % 19, i * 37 % 100, i * 5 % 19, i * 61 % 100, i * 97 % 700, i * 131 % 700,
+             900 + i * 131);
+    crew::read_journal(text, &journal);
+    crew::view_journal(journal, 0, &view);
+    LOOK();
+  }
+  PICTURE("journal-drive");
+  if (cuts) fprintf(stderr, "%d texts are too long for their place, or split\n", cuts);
   return cuts != 0;
 }

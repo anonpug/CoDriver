@@ -109,7 +109,7 @@ void put_words(const Shown& s, View* v) {
       return;
     }
     const bool unsure = said.how == kDropped || said.how == kNoMixer || said.how == kNoAnswer;
-    put(v->home.label, unsure ? "Not confirmed" : "Last said");
+    put(v->home.label, unsure ? "Unconfirmed" : "Last said");
     v->home.played = kWaveBars;
     if (passed < 60000)
       put(v->home.when, "Just now");
@@ -174,7 +174,8 @@ void view_home(const Shown& s, size_t focus, View* v) {
       break;
     case kHomeDrive:
       if (s.drive)
-        snprintf(v->footer, sizeof(v->footer), "%d minutes in numbers", s.drive->minutes);
+        snprintf(v->footer, sizeof(v->footer), "%d minute%s in numbers", s.drive->minutes,
+                 s.drive->minutes == 1 ? "" : "s");
       else
         put(v->footer, "No drive yet");
       break;
@@ -233,8 +234,10 @@ void view_test(const Shown& s, size_t focus, View* v) {
     if (r.known) {
       snprintf(c.raw, sizeof(c.raw), "Car: %.1f", r.raw);
       if (s.awake) c.tone = kGood;
-    } else if (r.refused) {
-      snprintf(c.raw, sizeof(c.raw), "%.12s", s.car->text(i));
+    } else if (r.refused) {  // its number, when it gave one
+      double number;
+      if (json_number(s.car->text(i), kReadings[i].key, &number))
+        snprintf(c.raw, sizeof(c.raw), "Car: %.0f", number);
       c.tone = kWarn;
     }
   }

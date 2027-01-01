@@ -35,7 +35,7 @@ If you heard nothing although it says **Navigation voice**, turn the volume knob
 
 Set off with maps or music on the screen and drive as you always do. There is nothing to provoke: he should say something when you set off, after a firmer corner or stop, when the oil gets warm (about 180 °F, or 82 °C), after five smooth minutes, and when you park. After at least three minutes of driving that is a stage report, with a score out of ten for how smooth it was. Does the score seem fair?
 
-On other days he also notices traffic jams, long red lights, a long straight, winding roads, low fuel, ice or heat outside, reversing, another drive mode, an hour at the wheel, and a drive early or late in the day. If the engine gets far too hot, he says so without a joke.
+On other days he also notices traffic jams, red lights of more than a minute, a long straight, winding roads, a full tank, low fuel, ice or heat outside, reversing, another drive mode, an hour at the wheel, and a drive early or late in the day. If the engine gets far too hot, he says so without a joke.
 
 He keeps at least 25 seconds between remarks (8 when set to often, 90 when set to rarely). A drive's first and last words, "oil's warm", and the warnings about cold oil, a hot engine and hot oil need only 5. In NBT Manager's settings for CoDriver, **Talk about my driving** changes that, or leaves only the warnings, or nothing at all.
 

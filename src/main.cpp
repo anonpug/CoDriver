@@ -130,6 +130,7 @@ class Screen {
         next_cue_(kStart), step_(kSteps), step_at_(0), journal_at_(0), drive_at_(0), has_drive_(false), said_(), slots_(0) {
     journal_.count = 0;
     for (int i = 0; i < kLayouts; ++i) focus_[i] = 0;
+    speaker_.take_over(monotonic_ms());
     Pair seen;
     if (link.is_open() && !link.get("welcome", &seen) && !link.unreadable("welcome")) {
       place_ = kWelcomeLayout;

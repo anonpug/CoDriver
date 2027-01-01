@@ -124,6 +124,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   OilWarm oil;
   Speaker speaker(link, "words", "words-screen");
   speaker.keep_turns();
+  speaker.take_over(started);
   Memory* const memory = new Memory();  // kept until the end; too large for the stack
   History history(link, *memory);
   history.load(memory);
@@ -131,6 +132,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
   nbt::app::log_info("phone page %s", phone->start() ? "available" : "not granted");
   Talk talk = take_settings(lifecycle, codriver, speaker);
   uint64_t speak_at = 0, wish_at = 0;
+  long long greeted = 0;  // when he said a drive's first words
   Pair answer = {0, started, 0};
   bool oil_due = false;
   CarTime seen = car.time();  // when the car was last awake: a drive that its sleep ended was over then
@@ -160,9 +162,10 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
     // Without news the values are old ones: as if nobody had looked.
     if (car.look(now) && car.awake(now)) {
       if (oil.sample(car.reading(kOil), now)) oil_due = true;
-      codriver.set_start(car.hour(), greeting(*memory, car.time()));
+      codriver.set_start(car.hour(), greeting(*memory, car.time(), greeted));
       const Cue due = codriver.sample(car.readings(), now, speaker.busy() || speaker.other_busy(now));
       if (due != kCueCount && !speaker.say(due, now)) codriver.failed(due, now, true);
+      else if (due >= kStart && due <= kAprilFools && car.time().known) greeted = minutes_of(car.time());
       if (note_trip(codriver, seen, link, memory)) {
         history.changed();
         phone->renew();

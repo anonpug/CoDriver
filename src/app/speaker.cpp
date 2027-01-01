@@ -16,11 +16,20 @@ const uint64_t kStallMs = 2000;  // the mixer ends a prompt that gets no sound f
 // Until the mixer answers, after the last sound: the focus, the end of the
 // prompt, and the focus given back (2 s, 0.5 s and 5.5 s at most).
 const uint64_t kAnswerMs = 10000;
+const uint64_t kLeftMs = 3000;  // the same without the giving back: it takes the next prompt meanwhile
 // When it plays a line itself, NBT Manager's mixer can take it for stuck and
 // throw the rest away (seen in SDK 0.24.1). The rest is sent again, from a
 // pause before the place it got to, unless it is too late for that.
 const uint64_t kUnsureMs = 300;  // how well that place is known
 const uint64_t kLateMs = 4000;
+
+/* When a line that a process wrote down is over, `more` after its sound; 0:
+ * nothing is being said. */
+uint64_t over_at(const Pair& said, uint64_t more) {
+  if (!said.id || said.value >= kCueCount) return 0;
+  const VoiceCue lines = voice(static_cast<Cue>(said.value));
+  return said.extra < lines.count ? said.id + lines.lines[said.extra].count * 1000ull / kVoiceRate + more : 0;
+}
 }  // namespace
 
 bool Speaker::finish(Spoken how) {
@@ -32,14 +41,23 @@ bool Speaker::finish(Spoken how) {
   return true;
 }
 
+void Speaker::take_over(uint64_t now) {
+  const Pair silence = {0, 0, 0};
+  Pair said;
+  // Said later than now: before the head unit started, and with it the clock.
+  if (link_.get(other_, &said) && said.id > now) (void)link_.put(other_, silence);
+  if (!link_.get(mine_, &said)) return;
+  if (said.id > now) (void)link_.put(mine_, silence);
+  else left_until_ = over_at(said, kLeftMs);
+}
+
 bool Speaker::other_busy(uint64_t now) const {
+  if (now < left_until_) return true;
   Pair said;
   // A turn that cannot be read might be running: better to say nothing.
   if (!link_.get(other_, &said)) return link_.unreadable(other_);
-  if (!said.id || said.id > now || said.value >= kCueCount) return false;
-  const VoiceCue lines = voice(static_cast<Cue>(said.value));
   // One that was stopped in mid-sentence never writes that it is done.
-  return said.extra < lines.count && now - said.id < lines.lines[said.extra].count * 1000ull / kVoiceRate + kAnswerMs;
+  return said.id <= now && now < over_at(said, kAnswerMs);
 }
 
 bool Speaker::say(Cue cue, uint64_t now) {

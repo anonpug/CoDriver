@@ -22,7 +22,7 @@ class Speaker {
   Speaker(const Link& link, const char* mine, const char* other)
       : link_(link), mine_(mine), other_(other), cue_(kRadioCheck), line_(), mood_(kCheeky),
         units_(kImperial), adult_(false), keep_(false), sent_(0), from_(0), held_(false),
-        drops_(0), started_(0), pumped_(0), waiting_since_(0), sending_since_(0), playing_since_(0), state_(kIdle), last_(kNotYet) {
+        drops_(0), started_(0), pumped_(0), waiting_since_(0), sending_since_(0), playing_since_(0), left_until_(0), state_(kIdle), last_(kNotYet) {
     for (int i = 0; i < kTurns; ++i) turn_[i] = 0;
   }
   /* Goes on with the lines where the last run stopped, and keeps the place:
@@ -31,6 +31,9 @@ class Speaker {
     keep_ = true;
     (void)link_.get_turns(turn_, kTurns);
   }
+  /* At the start: what earlier runs left in the files. A line that went with
+   * the power is not being said; one that the mixer still plays to its end is. */
+  void take_over(uint64_t now);
   /* `adult`: the 18+ lines, in place of a cue's others. */
   void set_manner(Mood mood, Units units, bool adult) {
     mood_ = mood;
@@ -45,7 +48,7 @@ class Speaker {
   /* True when a line has just ended: last() says how. */
   bool pump(uint64_t now);
   bool busy() const { return state_ != kIdle; }
-  /* The other process is talking. */
+  /* The other process is talking, or what an earlier run said still plays. */
   bool other_busy(uint64_t now) const;
   Cue cue() const { return cue_; }
   const char* words() const { return line_.words; }
@@ -75,7 +78,7 @@ class Speaker {
   size_t from_;     // where this sending began: 0, or the place of a drop
   bool held_;       // the car gave the navigation voice
   unsigned drops_;  // the mixer's, for this line
-  uint64_t started_, pumped_, waiting_since_, sending_since_, playing_since_;
+  uint64_t started_, pumped_, waiting_since_, sending_since_, playing_since_, left_until_;
   State state_;
   Spoken last_;
 };

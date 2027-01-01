@@ -8,6 +8,7 @@ namespace crew {
 
 namespace {
 const double kStill = 3, kRolling = 10, kDriving = 20;  // km/h
+const double kMovedUp = 6;  // km/h: more than inching up at a red light
 const double kLaunchTo = 50;
 const uint64_t kLaunchMs = 4000, kStoodMs = 1000;
 const double kBrakeDrop = 25;  // km/h within kBrakeMs: about 0.35 g
@@ -24,6 +25,7 @@ const double kOilHotAt = 130;                    // C, above what hard driving t
 const double kLowFuelAt = 8, kRefuelled = 15;    // litres
 const double kFreezingAt = 3, kHotAt = 35;       // C
 const double kFilledUp = 12;                     // litres more than before: a tank half full sloshes less
+const double kFullTank = 35;                     // litres, and no less: "a full tank!", he says
 const double kSlosh = 6;                         // litres
 const double kLockAt = 360, kLockFrom = 5, kLockTo = 30;  // degrees of the wheel; km/h
 const double kCrawlTo = 15;                      // km/h
@@ -162,7 +164,7 @@ void Codriver::said(Cue cue) {
   if (cue == kManyStops) hard_stops_.clear();
   if (cue == kShuffle) backs_.clear();
   if (cue == kFreezing || cue == kHotDay) weather_said_ = true;
-  if (cue == kLongDrive) ++hours_said_;
+  if (cue == kLongDrive) hours_said_ = hours();
   if (cue == kSmooth || cue == kCruise) smooth_ms_ = cruise_ms_ = 0;
 }
 
@@ -244,8 +246,9 @@ int Codriver::score() const {
 
 Cue Codriver::start_cue() const {
   if (greeting_ != kCueCount) return greeting_;
-  if (hour_ >= 21 || (hour_ >= 0 && hour_ < 5)) return kNightStart;
-  return hour_ >= 5 && hour_ < 9 ? kMorningStart : kStart;
+  // "Pitch black", he says: at nine on a summer evening it is not.
+  if (hour_ >= 22 || (hour_ >= 0 && hour_ < 4)) return kNightStart;
+  return hour_ >= 4 && hour_ < 9 ? kMorningStart : kStart;
 }
 
 Cue Codriver::moment(const Reading* r, uint64_t now) {
@@ -266,6 +269,7 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
                                    r[kSpeed].raw >= kLockFrom && r[kSpeed].raw <= kLockTo,
                                now, 2500);
   const bool mode = changed_mode(r[kDriveMode], now);
+  const bool lever = r[kGear].known && r[kGear].raw == 3;  // in Park
   // These last: once said, they must not keep him from the rest.
   const Cue warning = hot && !too_soon(kEngineHot, now)    ? kEngineHot
                       : oil_hot && !too_soon(kOilHot, now) ? kOilHot
@@ -275,10 +279,11 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
     past_count_ = 0;
     still_ = rolling_ = braking_ = brake_seen_ = pushing_ = push_seen_ = turning_ = false;
     cruise_ms_ = 0;
-    if (!r[kSpeed].known) return warning;
+    if (!r[kSpeed].known && !lever) return warning;
   }
-  const double speed = r[kSpeed].raw;
-  const bool park = r[kGear].known && r[kGear].raw == 3 && speed <= kStill;
+  // The speed can go with the engine: in Park the car stands all the same.
+  const double speed = r[kSpeed].known ? r[kSpeed].raw : 0;
+  const bool park = lever && speed <= kStill;
   if (park) has_park_ = true;
   rested_ = park;
   if (parked_ && speed >= kRolling && !backwards) {
@@ -298,12 +303,14 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
     cruise_speed_ = speed;
     cruise_ms_ = 0;
   }
-  if (speed >= kRolling) {
-    stopped_ = waited_ = false;
+  if (speed >= kRolling) waited_ = false;
+  if (speed >= kMovedUp) {
+    stopped_ = false;
   } else if (speed <= kStill && !stopped_ && !parked_) {
     stopped_ = true;
     stops_.add(now);
   }
+  if (backwards) stops_.clear();  // parking, not traffic
 
   Cue pace = speed_cue(speed, now);
   Cue corner = corner_cue(r[kSide], speed, now);
@@ -321,9 +328,11 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   }
   if (pace == kBrake) {
     hard_stops_.add(now);
-    if (hard_stops_.within(3, now, 5 * kMinute)) pace = kManyStops;
+    // His words count to three: not for the fourth, when there was no room for him at the third.
+    if (hard_stops_.within(3, now, 5 * kMinute) && !hard_stops_.within(4, now, 5 * kMinute)) pace = kManyStops;
   }
-  if (cold || pace != kCueCount || corner != kCueCount) smooth_ms_ = 0;
+  if (cold || sings || pace != kCueCount || corner != kCueCount) smooth_ms_ = 0;
+  if (corner != kCueCount) cruise_ms_ = 0;  // not a straight
 
   const bool rested_long = resting_.look(rests, now, park ? kParkedMs : kRestMs);
   if (park) {
@@ -359,6 +368,9 @@ Cue Codriver::moment(const Reading* r, uint64_t now) {
   return kCueCount;
 }
 
+/* The full hours of this drive. */
+unsigned Codriver::hours() const { return static_cast<unsigned>(driving_ms_ / (60 * kMinute)); }
+
 /* On the move, out of the corners, and nothing said for minutes. */
 bool Codriver::idle(const Reading* r, uint64_t now) const {
   if (!chatter_ || parked_ || turning_ || !r[kSpeed].known || r[kSpeed].raw < kDriving) return false;
@@ -373,7 +385,7 @@ Cue Codriver::condition(const Reading* r, uint64_t now) {
   const bool gauge = r[kFuel].known && r[kSpeed].known && r[kSpeed].raw >= kRolling;
   const double step = gauge && fuel_before_ >= 0 ? r[kFuel].raw - fuel_before_ : 0;
   const bool stepped = fuel_step_.look(fabs(step) >= kSlosh, now, 10000);
-  if (stepped && step >= kFilledUp) refuelled_ = true;
+  if (stepped && step >= kFilledUp && r[kFuel].raw >= kFullTank) refuelled_ = true;
   if (gauge && (stepped || fabs(step) < kSlosh)) fuel_before_ = r[kFuel].raw;
   if (!parked_ && hour_before_ == 23 && hour_ == 0) midnight_ = true;
   if (hour_ != 0) midnight_ = false;
@@ -381,20 +393,24 @@ Cue Codriver::condition(const Reading* r, uint64_t now) {
   const bool creeps = crawl_.look(r[kSpeed].known && r[kSpeed].raw > kStill && r[kSpeed].raw <= kCrawlTo && !reversing_, now, 75000);
   const bool park = r[kGear].known && r[kGear].raw == 3;
   // Without a gear, or a Park, nobody can tell a red light from a parked car.
-  const bool stands = r[kSpeed].known && !parked_ && stopped_ && r[kGear].known && has_park_ && !park;
+  const bool stands = r[kSpeed].known && r[kSpeed].raw <= kStill && !parked_ && r[kGear].known && has_park_ && !park;
   const bool waits = standing_.look(stands, now, 75000);
+  // What went by while he had to be silent is not news later, nor may it keep the ice warning back.
+  if (!wanted(kRefuel)) refuelled_ = false;
+  if (!wanted(kMidnight)) midnight_ = false;
+  if (!wanted(kLongDrive)) hours_said_ = hours();
   if (!r[kSpeed].known || parked_ || park || driving_ms_ < kMinute) return kCueCount;
   if (low && !fuel_said_) return kLowFuel;
-  if (!wanted(kRefuel)) refuelled_ = false;  // or it would keep the ice warning back
   if (refuelled_) return kRefuel;
   if (r[kOutside].known && !weather_said_) {
     if (r[kOutside].raw <= kFreezingAt) return kFreezing;
     if (r[kOutside].raw >= kHotAt) return kHotDay;
   }
-  if (driving_ms_ >= (hours_said_ + 1) * 60 * kMinute) return kLongDrive;
+  if (hours() > hours_said_) return kLongDrive;
   if (midnight_) return kMidnight;
   if (waits && !waited_) return kWaiting;
-  if (stops_.within(5, now, 6 * kMinute) && !too_soon(kTraffic, now)) return kTraffic;
+  // Only while it is slow: until he gets a word in, the road can be free again.
+  if (r[kSpeed].raw < kDriving && stops_.within(5, now, 6 * kMinute) && !too_soon(kTraffic, now)) return kTraffic;
   if (creeps && !too_soon(kCrawl, now)) return kCrawl;
   if (cruise_ms_ >= 4 * kMinute && !too_soon(kCruise, now)) return kCruise;
   if (smooth_ms_ >= 5 * kMinute) return kSmooth;

@@ -31,15 +31,16 @@ struct DriveRecord {
 
 struct Memory {
   enum { kKept = 30 };
-  DriveRecord drives[kKept];  // the newest last
+  DriveRecord drives[kKept];  // the newest last; the first can be the longest of all
   size_t count;
   unsigned total;  // with those no longer kept
 };
 void remember(const DriveRecord& drive, Memory* memory);
 
 /* The first words of a drive that begins now, if the day or the drives before
- * give any; else kCueCount. */
-Cue greeting(const Memory& memory, const CarTime& now);
+ * give any; else kCueCount. `greeted`: when he last said a drive's first words,
+ * minutes_of(), 0 for not yet: a drive too short to be kept had them too. */
+Cue greeting(const Memory& memory, const CarTime& now, long long greeted = 0);
 /* What there is to say about `drive` against those before it: `memory` does
  * not have it yet. Else kCueCount. */
 Cue look_back(const Memory& memory, const DriveRecord& drive);
