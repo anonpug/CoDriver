@@ -497,6 +497,10 @@ class LaunchTest(unittest.TestCase):
                      "text\t6 firm corners, the hardest 0.46 g", "text\tSmoothness before that: 8"):
             self.assertIn(line + "\n", text)
         self.assertNotIn("Not heard", text)
+        # By the car's clock, whatever the head unit's own one says.
+        ahead = end - int(time.time()) // 60
+        when = [time.strftime("%b %-d %H:%M", time.gmtime(1798000000 + 60 * (ahead + late))) for late in (0, 1)]
+        self.assertTrue(any(f'text\t{at}  "Hello there"\n' in text for at in when), (when, text))
         time.sleep(1)
         self.value("driving.speedActual", '{"speedActual":50}')
         service.wait(f"Mixed with music: {words('back_soon', 'k')}", 10)

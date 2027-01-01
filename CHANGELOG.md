@@ -28,6 +28,7 @@ On the screen:
 
 - Fixed: a second push on his entry in iDrive, while he opened or came back, also pressed the button that the cursor was on. It could skip his welcome for good, or make him quiet until Park.
 - Fixed: some words did not fit on an 800x480 screen, and the Journal could split a number over two lines.
+- The times in the Journal and on the phone page follow the car's clock. They came from the head unit's own, which can be in another time zone (not checked in a car).
 - Car test shows the car's own number for a value it can't use, instead of a piece of the raw text.
 
 ## 1.0.2

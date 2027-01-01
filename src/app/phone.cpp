@@ -12,7 +12,11 @@ const unsigned kLines = 10;   // of what he said
 const size_t kTrend = 8;      // drives
 }  // namespace
 
-void Phone::update(const Memory& memory, const Link& link, const char* state, uint64_t now) {
+void Phone::update(const Memory& memory, const Link& link, const char* state, long long ahead, uint64_t now) {
+  if (ahead != ahead_) {
+    ahead_ = ahead;
+    due_ = true;
+  }
   if (!due_ || !page_.available() || (tried_at_ && now - tried_at_ < kAgainMs)) return;
   tried_at_ = now;
   page_.begin();
@@ -55,7 +59,7 @@ void Phone::last_drive(const Memory& m) {
 void Phone::said(const Link& link) {
   char text[8192];
   (void)link.tail(text, sizeof(text));
-  read_journal(text, &journal_);
+  read_journal(text, &journal_, ahead_);
   page_.title("What he said");
   unsigned shown = 0;
   for (size_t i = 0; i < journal_.count && shown < kLines; ++i) {

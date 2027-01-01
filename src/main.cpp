@@ -241,7 +241,7 @@ void Screen::fill(uint64_t now) {
       journal_at_ = now;
       (void)link_.tail(text, sizeof(text));
       const Journal before = journal_;
-      read_journal(text, &journal_);
+      read_journal(text, &journal_, car_.ahead());
       if (!fresh) page_.focus = follow_row(before, page_.focus, journal_);
     }
     if (page_.focus >= journal_.count) page_.focus = journal_.count ? journal_.count - 1 : 0;

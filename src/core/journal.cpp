@@ -8,7 +8,7 @@
 
 namespace crew {
 
-void read_journal(const char* text, Journal* j) {
+void read_journal(const char* text, Journal* j, long long ahead) {
   j->count = 0;
   const char* end = text + strlen(text);
   while (end > text && j->count < kJournalRows) {
@@ -19,14 +19,15 @@ void read_journal(const char* text, Journal* j) {
     char* words;
     const long long seconds = strtoll(begin, &words, 10);
     if (words == begin || *words != ' ' || words >= stop) continue;  // not a line of ours
-    const time_t at = static_cast<time_t>(seconds);
+    const bool own = ahead == kOwnClock;
+    const time_t at = static_cast<time_t>(own ? seconds : seconds + ahead * 60);
     JournalRow& row = j->rows[j->count++];
     memset(&row, 0, sizeof(row));
     row.at = seconds;
     struct tm local;
     snprintf(row.when, sizeof(row.when), "--:--");
     static const char kMonths[12][4] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    if (localtime_r(&at, &local))
+    if (own ? localtime_r(&at, &local) : gmtime_r(&at, &local))
       snprintf(row.when, sizeof(row.when), "%s %d %02d:%02d", kMonths[local.tm_mon % 12], local.tm_mday % 100, local.tm_hour % 100, local.tm_min % 100);
     snprintf(row.text, sizeof(row.text), "%.*s", static_cast<int>(stop - words - 1), words + 1);
   }

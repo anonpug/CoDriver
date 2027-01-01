@@ -209,7 +209,7 @@ int run_service(nbt::app::Lifecycle& lifecycle, Car& car, const Link& link) {
       talk = take_settings(lifecycle, codriver, speaker);
       phone->renew();
     }
-    phone->update(*memory, link, state_text(talk, car.granted(), codriver.quiet()), now);
+    phone->update(*memory, link, state_text(talk, car.granted(), codriver.quiet()), car.ahead(), now);
     const timespec rest = {0, (speaker.busy() ? 50 : 100) * 1000000L};
     nanosleep(&rest, NULL);
   }
